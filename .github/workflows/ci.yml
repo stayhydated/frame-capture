@@ -9,6 +9,8 @@ permissions:
   contents: read
 
 env:
+  # Source builds on Linux and macOS link the runner's installed x264 ABI.
+  FFMPEG_FORCE_BUILD: "1"
   CARGO_TERM_COLOR: always
   RUSTUP_TOOLCHAIN: "1.100.0"
   SCCACHE_GHA_ENABLED: true
@@ -50,11 +52,50 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-linux-deps
 
+      - name: Install FFrames build dependencies on macOS
+        if: runner.os == 'macOS'
+        run: brew install x264 nasm pkgconf
+
+      - name: Install the Windows FFmpeg SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          $build = 'ffmpeg-9.0.2-full_build-shared'
+          Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/$build.zip" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '8d31e162f1616e37aab3fa2db991b97e1b8dbeb1c8465fd81a81be16ff91b328') { throw 'FFmpeg SDK checksum mismatch' }
+          Expand-Archive $archive $env:RUNNER_TEMP
+          $sdk = Join-Path $env:RUNNER_TEMP $build
+          "FFMPEG_DIR=$sdk" >> $env:GITHUB_ENV
+          "LIBCLANG_PATH=${env:ProgramFiles}\LLVM\bin" >> $env:GITHUB_ENV
+          "$sdk\bin" >> $env:GITHUB_PATH
+
       - name: Run all-target tests
         run: cargo test --workspace --all-features --all-targets --locked
 
       - name: Run doctests
         run: cargo test --workspace --all-features --doc --locked
+
+      - name: Test Windows MP4 exports
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo test --locked -p frame-capture-video --test encoder -- --include-ignored
+          cargo test --locked -p frame-capture-video --features fframes --test encoder -- --include-ignored
+          cargo test --locked --manifest-path examples/fframes/Cargo.toml --features native-video
+          cargo build --locked -p frame-capture-video --features fframes
+          $hostExe = '.\examples\fframes\target\debug\frame-capture-example-fframes.exe'
+          $dlls = New-Item -ItemType Directory "$env:RUNNER_TEMP\ffmpeg-dlls"
+          Copy-Item "$env:FFMPEG_DIR\bin\*.dll" $dlls
+          $env:PATH = "$dlls;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:FRAME_CAPTURE_ROUTE = 'fframes/transit'
+          & $hostExe render 30..60 -o target/native.mp4
+          .\target\debug\frame-capture-video.exe --frames 3 --output target/transit.mp4 -- $hostExe
+          foreach ($clip in @{ 'native' = 30; 'transit' = 3 }.GetEnumerator()) {
+            $frames = & "$env:FFMPEG_DIR\bin\ffprobe.exe" -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "target/$($clip.Key).mp4"
+            if ($frames -ne $clip.Value) { throw "Unexpected frame count for $($clip.Key): $frames" }
+          }
 
   fmt:
     runs-on: ubuntu-latest
@@ -72,6 +113,7 @@ jobs:
       - name: Check formatting
         run: |
           cargo fmt --all -- --check
+          cargo fmt --manifest-path examples/fframes/Cargo.toml --all -- --check
           cargo fmt --manifest-path examples/gpui/Cargo.toml --all -- --check
 
   check:
@@ -323,6 +365,36 @@ jobs:
           cargo check -p frame-capture-bevy --lib --locked --no-default-features
           cargo check -p frame-capture-bevy --lib --locked --no-default-features --features registry
 
+  fframes-example:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
+      - uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.20.0"
+      - name: Install FFmpeg build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang libclang-dev libx264-dev nasm pkg-config ffmpeg
+      - name: Test fframes PNG capture
+        run: cargo test --locked --features native-video --manifest-path examples/fframes/Cargo.toml
+
+      - name: Test MP4 encoding and route export
+        run: |
+          cargo test --locked -p frame-capture-video -- --include-ignored
+          cargo test --locked -p frame-capture-video --features fframes -- --include-ignored
+          cargo build --locked --features native-video --manifest-path examples/fframes/Cargo.toml
+          PATH=/nonexistent FRAME_CAPTURE_ROUTE=fframes/transit examples/fframes/target/debug/frame-capture-example-fframes render 30..60 -o target/native.mp4
+          test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 target/native.mp4)" = 30
+          cargo build --locked -p frame-capture-video --features fframes
+          PATH=/nonexistent FRAME_CAPTURE_ROUTE=fframes/transit target/debug/frame-capture-video --start-frame 118 --frames 3 --fps 30 --output target/transit.mp4 -- examples/fframes/target/debug/frame-capture-example-fframes
+          test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 target/transit.mp4)" = 3
+
   gpui-example:
     runs-on: ubuntu-latest
     steps:
@@ -376,7 +448,7 @@ jobs:
   release:
     name: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [test, fmt, check, clippy, docs, package, machete, rust-coverage, quality, dependencies, feature-checks, gpui-example]
+    needs: [test, fmt, check, clippy, docs, package, machete, rust-coverage, quality, dependencies, feature-checks, fframes-example, gpui-example]
     runs-on: ubuntu-latest
     environment: release
     permissions:

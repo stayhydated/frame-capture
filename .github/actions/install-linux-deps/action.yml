@@ -19,6 +19,7 @@ runs:
       run: >
         sudo apt-get update
 
-        sudo apt-get install --no-install-recommends
+        sudo apt-get install --yes --no-install-recommends
+        libclang-dev libx264-dev nasm pkg-config
         ${{ fromJSON(inputs.wayland) && 'libwayland-dev' || '' }}
         ${{ fromJSON(inputs.vulkan) && 'mesa-vulkan-drivers' || '' }}

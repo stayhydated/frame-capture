@@ -6,12 +6,14 @@ default:
 fmt:
     cargo sort-derives
     cargo fmt
+    cargo fmt --manifest-path examples/fframes/Cargo.toml
     cargo fmt --manifest-path examples/gpui/Cargo.toml
     taplo fmt
     rumdl fmt .
 
 fmt-check:
     cargo fmt --all -- --check
+    cargo fmt --manifest-path examples/fframes/Cargo.toml --all -- --check
     cargo fmt --manifest-path examples/gpui/Cargo.toml --all -- --check
     taplo fmt --check
     rumdl check .
@@ -44,7 +46,17 @@ test-publish:
 test-docs:
     cargo doc --workspace --all-features --no-deps --locked --open
 
-example-captures:
+[env('FFMPEG_FORCE_BUILD', '1')]
+[env('FRAME_CAPTURE_ROUTE', 'fframes/orbit')]
+example-fframes-video:
+    cargo run --locked --features native-video --manifest-path examples/fframes/Cargo.toml -- render -o target/fframes/orbit.mp4
+
+example-fframes-captures: (_fframes-capture 'fframes/orbit') (_fframes-capture 'fframes/transit')
+
+_fframes-capture $FRAME_CAPTURE_ROUTE $FRAME_CAPTURE_PATH=('examples/fframes/captures/' + FRAME_CAPTURE_ROUTE + '/current.png'):
+    cargo run --locked --manifest-path examples/fframes/Cargo.toml
+
+example-captures: example-fframes-captures
     FRAME_CAPTURE_ROUTE=bevy/dashboard FRAME_CAPTURE_PATH=examples/bevy/captures/bevy/dashboard/current.png cargo run -p frame-capture-example-bevy
     FRAME_CAPTURE_ROUTE=bevy/detail FRAME_CAPTURE_PATH=examples/bevy/captures/bevy/detail/current.png cargo run -p frame-capture-example-bevy
     FRAME_CAPTURE_ROUTE=gpui/dashboard FRAME_CAPTURE_PATH=examples/gpui/captures/gpui/dashboard/current.png cargo run --manifest-path examples/gpui/Cargo.toml

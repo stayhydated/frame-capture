@@ -13,6 +13,7 @@ who owns the screenshot pipeline:
 - `frame-capture-routes` provides the protocol for GPUI, egui, raw wgpu, and
   other applications that save their own screenshots.
 - `frame-capture` provides target-neutral types for custom facades.
+- [`frame-capture-video`](video.md) exports a route or a stream of rendered frames to MP4.
 - `frame-capture-mcp` exposes route metadata to tools without launching the
   application.
 

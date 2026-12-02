@@ -28,12 +28,27 @@ description: Integrate, review, or refactor frame-capture routes, sessions, scen
    honor the one-based `capture.frame()` gate, create the output directory, and
    save a PNG to `capture.path()`.
 
+For fframes videos, convert the one-based gate to a zero-based timeline index
+with `capture.frame().get() - 1`. Use `Previewer::svg_tree` to resolve that
+frame and `CpuFrameRenderer::render_tree` to rasterize at the requested
+width and height. Pass the selected video to the host CLI in live mode.
+
 For distributed installers, validate the registry and read a registered session
 instead of an enum session. The generated key supplies the default route; the
 environment can select another registered route.
 
 For launch tooling, use `CaptureLaunchEnv::builder()` to validate variables.
 Keep process construction and spawning in the calling tool.
+
+For a typed FFrames video, use its native `render` command to capture the
+whole timeline or a zero-based, end-exclusive clip in one host process.
+For MP4 export from a repeatable PNG route, pass the built host command to
+`frame-capture-video --frames N --fps FPS --output movie.mp4 -- HOST`.
+For stateful rendering in one process, pass consecutive RGBA8 frames to
+`frame_capture_video::Mp4Encoder` and call `finish` to publish the file.
+On Windows, Linux and macOS, the `fframes` Cargo feature uses its linked
+H.264 encoder for the CLI and streaming API. Windows gets libx264 from the
+shared FFmpeg SDK selected by `FFMPEG_DIR` and needs its DLLs at runtime.
 
 ## Session and tool contracts
 

@@ -15,12 +15,14 @@ before changing a capture contract. Use the pinned toolchain in
 | `crates/frame-capture-macros` | Derive and attribute parsing, generated route keys, facade paths, and diagnostics |
 | `crates/frame-capture-toml` | Parser for shared capture-size defaults consumed by the macros |
 | `crates/frame-capture-mcp` | Read-only route catalog tools; capture execution belongs to the client and host application |
-| `examples/bevy`, `examples/gpui` | Application integrations and sources for their checked-in PNG captures |
+| `crates/frame-capture-video` | Native MP4 encoder and command for exporting consecutive route captures |
+| `examples/bevy`, `examples/fframes`, `examples/gpui` | Application integrations and sources for their checked-in PNG captures |
 | `book/src`, `skills/use-frame-capture`, `skills/use-frame-capture-bevy` | User-facing integration guidance; begin with `book/src/SUMMARY.md` |
 | `web/src`, `xtask` | Public catalog and its book, `llms.txt`, and Pages build pipeline |
 
-`examples/gpui` has its own manifest and is excluded from the root Cargo
-workspace. Validate it with `--manifest-path examples/gpui/Cargo.toml`.
+The fframes and GPUI examples have standalone manifests. Validate them with
+`cargo test --locked --manifest-path examples/fframes/Cargo.toml` and
+`just check-gpui`.
 
 ## What changes together
 

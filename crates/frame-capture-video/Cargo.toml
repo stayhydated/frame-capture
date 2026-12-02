@@ -1,0 +1,38 @@
+[package]
+name = "frame-capture-video"
+version.workspace = true
+description = "Export frame-capture routes and RGBA frames to MP4 video."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+cli = [ "dep:anyhow", "dep:clap", "dep:image" ]
+default = [ "cli" ]
+fframes = [ "dep:fframes" ]
+
+[[bin]]
+name = "frame-capture-video"
+path = "src/main.rs"
+required-features = [ "cli" ]
+
+[dependencies]
+anyhow = { optional = true, workspace = true }
+clap = { features = [ "derive" ], optional = true, workspace = true }
+frame-capture.workspace = true
+image = { optional = true, workspace = true }
+tempfile.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+fframes = { default-features = false, features = [
+  "h264",
+  "libav-agree-gpl",
+], optional = true, version = "=1.4.2-rc.12" }
+
+[target.'cfg(windows)'.dependencies]
+# The shared FFmpeg SDK supplies the codecs on Windows.
+fframes = { default-features = false, optional = true, version = "=1.4.2-rc.12" }
+
+[lints]
+workspace = true

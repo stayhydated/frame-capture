@@ -6,7 +6,8 @@
 
 `frame-capture` gives Rust UI application authors typed route selection and
 deterministic PNG capture, with one catalog shared by interactive launches,
-capture runs, and tool-facing discovery.
+capture runs, and tool-facing discovery. Export a route to H.264 MP4 with
+[`frame-capture-video`][video-readme].
 
 Requires Rust 1.100 or newer for all workspace packages. The Bevy integration
 targets Bevy 0.20; host-rendered integrations choose their own rendering backend.
@@ -26,6 +27,7 @@ Custom facades and launch tools can use [`frame-capture`][core-readme] directly.
 | [`frame-capture-routes`][routes-readme] | Route sessions and registration for host-owned renderers. |
 | [`frame-capture-routes-bevy`][routes-bevy-readme] | Bevy `fn(&mut App)` route registration for host-owned capture runtimes. |
 | [`frame-capture-toml`][toml-readme] | Shared default-size parsing for macros and custom tools. |
+| [`frame-capture-video`][video-readme] | MP4 export command for capture-enabled hosts and a streaming RGBA encoder for render loops. |
 
 ## Example
 
@@ -44,6 +46,23 @@ normally.
 A successful run prints `Screenshot saved to target/dashboard.png`, writes the
 PNG, and exits.
 
+Capture the first frame of the [fframes Orbit animation][fframes-example]
+with the same environment variables.
+
+```sh
+FRAME_CAPTURE_ROUTE=fframes/orbit \
+FRAME_CAPTURE_FRAME=1 \
+FRAME_CAPTURE_PATH=target/orbit.png \
+cargo run --locked --manifest-path examples/fframes/Cargo.toml
+```
+
+Run `just example-fframes-video` to export the full four-second Orbit animation
+to `target/fframes/orbit.mp4` with the native FFrames renderer. On Windows,
+configure the shared FFmpeg DLLs first. [Windows setup][windows-video]
+
+[video-readme]: crates/frame-capture-video/README.md
+[windows-video]: crates/frame-capture-video/README.md#windows
+[fframes-example]: examples/fframes/src/video.rs
 [ci-badge]: https://github.com/stayhydated/frame-capture/actions/workflows/ci.yml/badge.svg?branch=master
 [ci]: https://github.com/stayhydated/frame-capture/actions/workflows/ci.yml
 [codecov-badge]: https://codecov.io/gh/stayhydated/frame-capture/branch/master/graph/badge.svg

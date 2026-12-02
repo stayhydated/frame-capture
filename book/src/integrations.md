@@ -6,6 +6,7 @@ applications need one facade, not every crate in the workspace.
 | Application | Dependency | Screenshot owner |
 | --- | --- | --- |
 | Bevy with the provided offscreen runtime | `frame-capture-bevy` | `frame-capture-bevy` |
+| [fframes video](fframes.md) | `frame-capture-routes` | fframes frame renderer |
 | GPUI, egui, raw wgpu, or another existing renderer | `frame-capture-routes` | Host application |
 | A custom renderer facade or shared protocol crate | `frame-capture` | Custom facade or host |
 | Bevy route registration with another capture runtime | `frame-capture-routes-bevy` | Host application |
