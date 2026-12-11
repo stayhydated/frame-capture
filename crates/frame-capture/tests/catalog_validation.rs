@@ -594,3 +594,70 @@ fn scenario_validation_reports_each_catalog_inconsistency() {
         assert!(result.is_err());
     }
 }
+
+define_route_catalog!(
+    DuplicateRouteVariants,
+    routes = &[Self::A],
+    variants = &[
+        RouteSpec::new("a", "A", PixelSize::new(10, 10)),
+        RouteSpec::new("a", "A", PixelSize::new(10, 10)),
+    ],
+    route_specs = &[CaptureRouteVariant {
+        route: Self::A,
+        spec: Self::VARIANTS[0]
+    }],
+    parse = |_| Ok(Self::A)
+);
+
+define_route_catalog!(
+    UnknownRouteVariant,
+    routes = &[Self::A],
+    variants = &[
+        RouteSpec::new("a", "A", PixelSize::new(10, 10)),
+        RouteSpec::new("b", "B", PixelSize::new(20, 20)),
+    ],
+    route_specs = &[CaptureRouteVariant {
+        route: Self::A,
+        spec: Self::VARIANTS[0]
+    }],
+    parse = |_| Ok(Self::A)
+);
+
+define_scenario_catalog!(
+    MissingScenarioVariant,
+    ids = ("a", "b"),
+    scenarios = &[Self::A],
+    variants = &[],
+    specs = &[CaptureItemSpec::new("a", "A")],
+    scenario_specs = &[CaptureItemVariant {
+        value: Self::A,
+        spec: Self::SPECS[0]
+    }],
+    parse = |_| Ok(Self::A),
+    spec = |_| Self::SPECS[0]
+);
+
+#[test]
+fn variant_ids_must_cover_the_typed_catalog_exactly_once() {
+    assert_eq!(
+        validate_capture_routes::<DuplicateRouteVariants>(),
+        Err(CaptureCatalogValidationError::DuplicateId {
+            kind: "route",
+            id: "a".into()
+        })
+    );
+    assert_eq!(
+        validate_capture_routes::<UnknownRouteVariant>(),
+        Err(CaptureCatalogValidationError::UnknownId {
+            kind: "route",
+            id: "b".into()
+        })
+    );
+    assert_eq!(
+        validate_capture_scenarios::<MissingScenarioVariant>(),
+        Err(CaptureCatalogValidationError::MissingMetadata {
+            kind: "scenario",
+            id: "a".into()
+        })
+    );
+}

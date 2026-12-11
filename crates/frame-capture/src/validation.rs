@@ -62,22 +62,18 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
         }
     }
 
-    let spec_ids = validate_duplicate_specs(
+    validate_catalog_ids(
         "route",
-        R::ROUTE_SPECS
-            .iter()
-            .copied()
-            .map(|variant| variant.spec.id()),
+        &route_ids,
+        R::VARIANTS.iter().map(|spec| spec.id()),
+    )?;
+
+    validate_catalog_ids(
+        "route",
+        &route_ids,
+        R::ROUTE_SPECS.iter().map(|variant| variant.spec.id()),
     )?;
     for variant in R::ROUTE_SPECS {
-        let spec = variant.spec;
-        if !route_ids.contains(spec.id()) {
-            return Err(CaptureCatalogValidationError::UnknownId {
-                kind: "route",
-                id: spec.id().to_owned(),
-            });
-        }
-
         let value_id = variant.route.spec().id();
         let spec_id = variant.spec.id();
         if value_id != spec_id {
@@ -88,7 +84,6 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
             });
         }
     }
-    ensure_metadata_complete("route", &route_ids, &spec_ids)?;
 
     Ok(())
 }
@@ -148,19 +143,8 @@ fn validate_capture_items<T: Copy + Eq>(
         items.push((item, id));
     }
 
-    let variant_ids = variant_ids.into_iter().collect::<Vec<_>>();
-    validate_duplicate_state_ids(kind, variant_ids.iter().copied())?;
-    for id in variant_ids {
-        if !item_ids.contains(id) {
-            return Err(CaptureCatalogValidationError::UnknownId {
-                kind,
-                id: id.to_owned(),
-            });
-        }
-    }
-
-    let spec_ids = validate_item_specs(kind, specs, &item_ids)?;
-    ensure_metadata_complete(kind, &item_ids, &spec_ids)?;
+    validate_catalog_ids(kind, &item_ids, variant_ids)?;
+    validate_catalog_ids(kind, &item_ids, specs.iter().map(|spec| spec.id()))?;
 
     let mut typed_spec_ids = BTreeSet::new();
     for (value_id, spec) in typed_specs {
@@ -197,17 +181,17 @@ fn validate_capture_items<T: Copy + Eq>(
     Ok(())
 }
 
-fn validate_item_specs(
+fn validate_catalog_ids(
     kind: &'static str,
-    specs: &'static [CaptureItemSpec],
     item_ids: &BTreeSet<&'static str>,
-) -> Result<BTreeSet<&'static str>, CaptureCatalogValidationError> {
+    ids: impl IntoIterator<Item = &'static str>,
+) -> Result<(), CaptureCatalogValidationError> {
     let mut seen = BTreeSet::new();
-    for spec in specs {
-        let id = spec.id();
+    for id in ids {
         if !seen.insert(id) {
             return Err(duplicate(kind, id));
         }
+        // Typed IDs are already validated, so membership also rejects invalid IDs.
         if !item_ids.contains(id) {
             return Err(CaptureCatalogValidationError::UnknownId {
                 kind,
@@ -215,37 +199,7 @@ fn validate_item_specs(
             });
         }
     }
-    Ok(seen)
-}
-
-fn validate_duplicate_specs(
-    kind: &'static str,
-    ids: impl IntoIterator<Item = &'static str>,
-) -> Result<BTreeSet<&'static str>, CaptureCatalogValidationError> {
-    let mut seen = BTreeSet::new();
-    for id in ids {
-        if !seen.insert(id) {
-            return Err(duplicate(kind, id));
-        }
-    }
-    Ok(seen)
-}
-
-fn validate_duplicate_state_ids(
-    kind: &'static str,
-    ids: impl IntoIterator<Item = &'static str>,
-) -> Result<(), CaptureCatalogValidationError> {
-    let mut seen = BTreeSet::new();
-    for id in ids {
-        CaptureStateIdRef::try_new(id).map_err(|_| CaptureCatalogValidationError::UnknownId {
-            kind,
-            id: id.to_owned(),
-        })?;
-        if !seen.insert(id) {
-            return Err(duplicate(kind, id));
-        }
-    }
-    Ok(())
+    ensure_metadata_complete(kind, item_ids, &seen)
 }
 
 fn duplicate(kind: &'static str, id: &str) -> CaptureCatalogValidationError {
