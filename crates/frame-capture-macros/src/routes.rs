@@ -174,11 +174,19 @@ impl RouteVariant {
             id_prefix: defaults.id_prefix.clone(),
             id: self.id,
             title: self.title,
-            size: RouteSizeInput::from_parts(
-                self.size.or_else(|| defaults.size.clone()),
-                self.width.or(defaults.width),
-                self.height.or(defaults.height),
-            ),
+            size: if let Some(value) = self.size {
+                RouteSizeInput::SizeLiteral {
+                    value,
+                    width: self.width,
+                    height: self.height,
+                }
+            } else {
+                RouteSizeInput::from_parts(
+                    defaults.size.clone(),
+                    self.width.or(defaults.width),
+                    self.height.or(defaults.height),
+                )
+            },
         }
         .into_spec(&self.ident, shared_size)
     }

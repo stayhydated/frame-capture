@@ -154,3 +154,27 @@ fn derives_typed_capture_scenario_metadata() {
     let error = OverlayPanel::from_id("missing").unwrap_err();
     assert_eq!(error.expected(), &["target", "scale", "state"]);
 }
+
+#[test]
+fn variant_size_replaces_enum_dimensions_and_partial_overrides_inherit() {
+    #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_route(default = Full, width = 1920, height = 1080)]
+    enum Page {
+        Full,
+        #[capture_route(size = "320x180")]
+        Thumbnail,
+        #[capture_route(width = 800)]
+        Narrow,
+        #[capture_route(size = "320x180", height = 200)]
+        Padded,
+    }
+
+    for (page, expected) in [
+        (Page::Full, (1920, 1080)),
+        (Page::Thumbnail, (320, 180)),
+        (Page::Narrow, (800, 1080)),
+        (Page::Padded, (320, 200)),
+    ] {
+        assert_eq!(page.spec().default_size().dimensions(), expected, "{page}");
+    }
+}
