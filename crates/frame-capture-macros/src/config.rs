@@ -55,6 +55,13 @@ fn find_toml_path(manifest_dir: Option<PathBuf>, explicit: Option<PathBuf>) -> O
 pub(super) fn toml_dependency_tokens(
     paths: impl IntoIterator<Item = Option<String>>,
 ) -> TokenStream2 {
+    toml_dependencies(paths, env::var("FRAME_CAPTURE_TOML"))
+}
+
+pub(super) fn toml_dependencies(
+    paths: impl IntoIterator<Item = Option<String>>,
+    override_var: std::result::Result<String, env::VarError>,
+) -> TokenStream2 {
     let paths = paths.into_iter().flatten().collect::<BTreeSet<_>>();
     if paths.is_empty() {
         return TokenStream2::new();
@@ -65,8 +72,16 @@ pub(super) fn toml_dependency_tokens(
 
     // Cargo tracks the selected file through include_str!, but changing which
     // file the macro selects also needs an environment dependency.
+    // option_env! rejects non-Unicode values, even a missing override path
+    // for which discovery successfully fell back to a parent file.
+    let track_override = match override_var {
+        Err(env::VarError::NotUnicode(_)) => TokenStream2::new(),
+        _ => quote! {
+            const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
+        },
+    };
     quote! {
-        const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
+        #track_override
         #(const _: &str = include_str!(#paths);)*
     }
 }
