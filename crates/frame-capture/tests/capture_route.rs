@@ -87,9 +87,23 @@ fn derive_generates_display_and_from_str() {
 fn derive_defaults_metadata_from_conventions_and_toml() {
     assert_eq!(ConventionalPage::RootPage.id(), "root_page");
     assert_eq!(ConventionalPage::RootPage.spec().title(), "RootPage");
+    // Read the override at test time, independently of the macro expansion.
+    // Using option_env! here would itself cause Cargo to rebuild the test.
+    let expected = std::env::var_os("FRAME_CAPTURE_TOML")
+        // Cargo runs rustc at the workspace root and tests in the package.
+        .map(|path| std::path::Path::new("../..").join(path))
+        .filter(|path| path.is_file())
+        .map(|path| {
+            let source = std::fs::read_to_string(path).unwrap();
+            let size = frame_capture_toml::CaptureToml::parse(&source)
+                .unwrap()
+                .default_size;
+            PixelSize::new(size.width(), size.height())
+        })
+        .unwrap_or(PixelSize::new(1920, 1080));
     assert_eq!(
         ConventionalPage::ToolSettings.spec().default_size(),
-        PixelSize::new(1920, 1080)
+        expected
     );
 }
 
