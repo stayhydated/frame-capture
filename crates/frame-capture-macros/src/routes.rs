@@ -27,8 +27,15 @@ impl RouteData {
             height: input.height,
         };
         let mut variants = Vec::with_capacity(route_variants.len());
+        let mut ids = BTreeSet::new();
         for variant in route_variants {
-            variants.push(variant.into_spec(&defaults, &mut shared_size)?);
+            let spec = variant.into_spec(&defaults, &mut shared_size)?;
+            let id = spec.id.value();
+            if !ids.insert(id.clone()) {
+                return Err(Error::custom(format!("duplicate capture route id `{id}`"))
+                    .with_span(&spec.ident));
+            }
+            variants.push(spec);
         }
 
         if variants.is_empty() {
