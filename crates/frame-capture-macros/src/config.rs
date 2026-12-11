@@ -52,14 +52,18 @@ pub(super) fn find_toml_path() -> Option<PathBuf> {
 pub(super) fn toml_dependency_tokens(
     paths: impl IntoIterator<Item = Option<String>>,
 ) -> TokenStream2 {
+    let paths = paths.into_iter().flatten().collect::<BTreeSet<_>>();
+    if paths.is_empty() {
+        return TokenStream2::new();
+    }
     let paths = paths
-        .into_iter()
-        .flatten()
-        .collect::<BTreeSet<_>>()
         .into_iter()
         .map(|path| LitStr::new(&path, proc_macro2::Span::call_site()));
 
+    // Cargo tracks the selected file through include_str!, but changing which
+    // file the macro selects also needs an environment dependency.
     quote! {
+        const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
         #(const _: &str = include_str!(#paths);)*
     }
 }

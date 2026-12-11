@@ -166,3 +166,16 @@ fn macro_reports_missing_toml_and_partial_dimensions() {
 
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn only_shared_sizes_track_the_toml_override_and_selected_file() {
+    assert!(toml_dependency_tokens([None]).is_empty());
+
+    let file = Some("custom.toml".to_owned());
+    let dependencies = toml_dependency_tokens([None, file.clone(), file]);
+    let expected = quote! {
+        const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
+        const _: &str = include_str!("custom.toml");
+    };
+    assert_eq!(dependencies.to_string(), expected.to_string());
+}
