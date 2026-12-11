@@ -66,6 +66,9 @@ pub mod prelude {
 pub const DEFAULT_CAPTURE_FRAME: CaptureFrame = CaptureFrame::new(12);
 
 #[cfg(test)]
+mod test_env;
+
+#[cfg(test)]
 mod tests {
     use std::{
         collections::BTreeMap,
@@ -381,27 +384,27 @@ mod tests {
             .unwrap()
             .build();
 
-        unsafe {
-            std::env::set_var(env.route_var(), "settings");
-            std::env::set_var(env.path_var(), "capture.png");
-            std::env::set_var(env.width_var(), "320");
-            std::env::set_var(env.height_var(), "240");
-            std::env::set_var(env.scenario_var(), "led-on");
-        }
-        let session = env
-            .read_session_with_inputs::<TestRoute, TestScenario>()
-            .unwrap();
-        unsafe {
-            std::env::remove_var(env.route_var());
-            std::env::remove_var(env.path_var());
-            std::env::remove_var(env.width_var());
-            std::env::remove_var(env.height_var());
-            std::env::remove_var(env.scenario_var());
-        }
-
-        assert_eq!(session.route(), TestRoute::Settings);
-        assert_eq!(session.scenario(), Some(TestScenario::LedOn));
-        assert_eq!(session.capture().unwrap().size(), PixelSize::new(320, 240));
+        test_env::check(
+            &env,
+            "typed session",
+            &[
+                (env.route_var(), "settings"),
+                (env.path_var(), "capture.png"),
+                (env.width_var(), "320"),
+                (env.height_var(), "240"),
+                (env.scenario_var(), "led-on"),
+            ],
+            || {
+                let session = env
+                    .read_session_with_inputs::<TestRoute, TestScenario>()
+                    .unwrap();
+                assert_eq!(session.route(), TestRoute::Settings);
+                assert_eq!(session.scenario(), Some(TestScenario::LedOn));
+                let capture = session.capture().unwrap();
+                assert_eq!(capture.size(), PixelSize::new(320, 240));
+                assert_eq!(capture.frame(), DEFAULT_CAPTURE_FRAME);
+            },
+        );
     }
 
     #[test]
@@ -597,10 +600,11 @@ mod tests {
             .build();
         let default = CaptureRouteId::new("dashboard").unwrap();
 
-        let (route_id, source) = env.read_route_id_or(&default).unwrap();
-
-        assert_eq!(route_id, default);
-        assert_eq!(source, CaptureRouteSource::Default);
+        test_env::check(&env, "missing route", test_env::NO_INPUTS, || {
+            let (route_id, source) = env.read_route_id_or(&default).unwrap();
+            assert_eq!(route_id, default);
+            assert_eq!(source, CaptureRouteSource::Default);
+        });
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use std::{assert_matches, num::NonZeroU32};
 
 use super::{super::*, support::*};
+use crate::test_env::{NO_INPUTS, check};
 
 #[test]
 fn capture_frames_cover_nonzero_parse_display_and_serde_contracts() {
@@ -92,49 +93,67 @@ fn capture_env_builder_sets_every_protocol_name() {
 #[test]
 fn capture_env_reads_route_and_scenario_values_and_errors() {
     let env = env("FRAME_CAPTURE_ENV_IDS_TEST");
-    clear(&env);
     assert_eq!(Route::Root.spec().id(), "root");
     assert_eq!(Scenario::Loaded.id(), "loaded");
-    assert_eq!(env.read_route::<Route>().unwrap(), Route::Root);
-    assert_eq!(env.read_scenario::<Scenario>().unwrap(), None);
-    assert_eq!(env.read_scenario_id().unwrap(), None);
-
-    unsafe { std::env::set_var(env.route_var(), "review") };
-    assert_eq!(env.read_route::<Route>().unwrap(), Route::Review);
     let default = CaptureRouteId::new("root").unwrap();
-    assert_eq!(
-        env.read_route_id_or(&default).unwrap().1,
-        CaptureRouteSource::Env
+    check(&env, "defaults", NO_INPUTS, || {
+        assert_eq!(env.read_route::<Route>().unwrap(), Route::Root);
+        assert_eq!(env.read_scenario::<Scenario>().unwrap(), None);
+        assert_eq!(env.read_scenario_id().unwrap(), None);
+    });
+    check(
+        &env,
+        "selected",
+        &[(env.route_var(), "review"), (env.scenario_var(), "loaded")],
+        || {
+            assert_eq!(env.read_route::<Route>().unwrap(), Route::Review);
+            assert_eq!(
+                env.read_route_id_or(&default).unwrap().1,
+                CaptureRouteSource::Env
+            );
+            assert_eq!(
+                env.read_scenario::<Scenario>().unwrap(),
+                Some(Scenario::Loaded)
+            );
+            assert_eq!(env.read_scenario_id().unwrap().unwrap().as_str(), "loaded");
+        },
     );
-
-    unsafe { std::env::set_var(env.route_var(), "missing") };
-    assert_matches!(
-        env.read_route::<Route>(),
-        Err(CaptureEnvError::InvalidRoute { .. })
+    check(
+        &env,
+        "unknown",
+        &[
+            (env.route_var(), "missing"),
+            (env.scenario_var(), "missing"),
+        ],
+        || {
+            assert_matches!(
+                env.read_route::<Route>(),
+                Err(CaptureEnvError::InvalidRoute { .. })
+            );
+            assert_matches!(
+                env.read_scenario::<Scenario>(),
+                Err(CaptureEnvError::InvalidScenario { .. })
+            );
+        },
     );
-    unsafe { std::env::set_var(env.route_var(), "../missing") };
-    assert_matches!(
-        env.read_route_id_or(&default),
-        Err(CaptureEnvError::InvalidRouteId { .. })
+    check(
+        &env,
+        "invalid",
+        &[
+            (env.route_var(), "../missing"),
+            (env.scenario_var(), "states/loaded"),
+        ],
+        || {
+            assert_matches!(
+                env.read_route_id_or(&default),
+                Err(CaptureEnvError::InvalidRouteId { .. })
+            );
+            assert_matches!(
+                env.read_scenario_id(),
+                Err(CaptureEnvError::InvalidStateId { .. })
+            );
+        },
     );
-
-    unsafe { std::env::set_var(env.scenario_var(), "loaded") };
-    assert_eq!(
-        env.read_scenario::<Scenario>().unwrap(),
-        Some(Scenario::Loaded)
-    );
-    assert_eq!(env.read_scenario_id().unwrap().unwrap().as_str(), "loaded");
-    unsafe { std::env::set_var(env.scenario_var(), "missing") };
-    assert_matches!(
-        env.read_scenario::<Scenario>(),
-        Err(CaptureEnvError::InvalidScenario { .. })
-    );
-    unsafe { std::env::set_var(env.scenario_var(), "states/loaded") };
-    assert_matches!(
-        env.read_scenario_id(),
-        Err(CaptureEnvError::InvalidStateId { .. })
-    );
-    clear(&env);
 }
 
 #[cfg(unix)]
@@ -143,11 +162,15 @@ fn capture_env_rejects_non_unicode_string_values() {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt as _};
 
     let env = env("FRAME_CAPTURE_ENV_UNICODE_TEST");
-    clear(&env);
-    unsafe { std::env::set_var(env.route_var(), OsString::from_vec(vec![0xff])) };
-    assert_matches!(
-        env.read_route::<Route>(),
-        Err(CaptureEnvError::NotUnicode { .. })
+    check(
+        &env,
+        "non-unicode",
+        &[(env.route_var(), OsString::from_vec(vec![0xff]))],
+        || {
+            assert_matches!(
+                env.read_route::<Route>(),
+                Err(CaptureEnvError::NotUnicode { .. })
+            );
+        },
     );
-    clear(&env);
 }
