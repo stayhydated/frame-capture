@@ -8,7 +8,21 @@ pub(super) fn load_shared_size(
         return Ok(size.clone());
     }
 
-    let path = find_toml_path().ok_or_else(|| {
+    let size = read_shared_size(
+        env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from),
+        env::var_os("FRAME_CAPTURE_TOML").map(PathBuf::from),
+        span,
+    )?;
+    *shared_size = Some(size.clone());
+    Ok(size)
+}
+
+pub(super) fn read_shared_size(
+    manifest_dir: Option<PathBuf>,
+    explicit: Option<PathBuf>,
+    span: &Ident,
+) -> Result<SharedSize> {
+    let path = find_toml_path(manifest_dir, explicit).ok_or_else(|| {
         Error::custom(format!(
             "`size` was omitted, but no `{}` file was found from CARGO_MANIFEST_DIR upward",
             frame_capture_toml::DEFAULT_FILE_NAME
@@ -19,34 +33,23 @@ pub(super) fn load_shared_size(
         .map_err(|error| Error::custom(format!("{}: {error}", path.display())).with_span(span))?;
     let config = frame_capture_toml::CaptureToml::parse(&source)
         .map_err(|error| Error::custom(format!("{}: {error}", path.display())).with_span(span))?;
-    let size = SharedSize {
+    Ok(SharedSize {
         width: config.default_size.width(),
         height: config.default_size.height(),
         path: path.display().to_string(),
-    };
-    *shared_size = Some(size.clone());
-
-    Ok(size)
+    })
 }
 
-pub(super) fn find_toml_path() -> Option<PathBuf> {
-    let explicit = env::var_os("FRAME_CAPTURE_TOML").map(PathBuf::from);
+fn find_toml_path(manifest_dir: Option<PathBuf>, explicit: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(path) = explicit.filter(|path| path.is_file()) {
         return Some(path.canonicalize().unwrap_or(path));
     }
 
-    let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")?;
-    let mut current = PathBuf::from(manifest_dir);
-    loop {
-        let candidate = current.join(frame_capture_toml::DEFAULT_FILE_NAME);
-        if candidate.is_file() {
-            return Some(candidate.canonicalize().unwrap_or(candidate));
-        }
-
-        if !current.pop() {
-            return None;
-        }
-    }
+    manifest_dir?
+        .ancestors()
+        .map(|dir| dir.join(frame_capture_toml::DEFAULT_FILE_NAME))
+        .find(|path| path.is_file())
+        .map(|path| path.canonicalize().unwrap_or(path))
 }
 
 pub(super) fn toml_dependency_tokens(
