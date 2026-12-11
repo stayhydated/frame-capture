@@ -59,13 +59,13 @@ impl RouteData {
         let match_ids = self.variants.iter().map(|variant| {
             let ident = &variant.ident;
             let id = &variant.id;
-            quote! { #id => Ok(Self::#ident), }
+            quote! { #id => ::core::result::Result::Ok(Self::#ident), }
         });
         let ids = self.variants.iter().map(|variant| &variant.id);
         let capture_route_impl = self.expand_capture_route(quote! {
             match value {
                 #(#match_ids)*
-                _ => Err(#root::ParseRouteError::new(value, [#(#ids),*])),
+                _ => ::core::result::Result::Err(#root::ParseRouteError::new(value, [#(#ids),*])),
             }
         });
         let dependencies = self.toml_dependency_tokens();
@@ -86,7 +86,7 @@ impl RouteData {
             impl #impl_generics ::std::str::FromStr for #name #ty_generics #where_clause {
                 type Err = #root::ParseRouteError;
 
-                fn from_str(value: &str) -> Result<Self, Self::Err> {
+                fn from_str(value: &str) -> ::core::result::Result<Self, #root::ParseRouteError> {
                     <Self as #root::CaptureRoute>::from_id(value)
                 }
             }
@@ -132,7 +132,7 @@ impl RouteData {
                     }
                 }
 
-                fn from_id(value: &str) -> Result<Self, #root::ParseRouteError> {
+                fn from_id(value: &str) -> ::core::result::Result<Self, #root::ParseRouteError> {
                     #from_id
                 }
             }

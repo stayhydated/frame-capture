@@ -192,3 +192,42 @@ fn variant_size_replaces_enum_dimensions_and_partial_overrides_inherit() {
         assert_eq!(page.spec().default_size().dimensions(), expected, "{page}");
     }
 }
+
+#[test]
+fn derives_are_independent_of_application_result_aliases() {
+    use std::io::Result;
+
+    #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_route(size = "10x10")]
+    enum Route {
+        Ok,
+        Err,
+    }
+
+    #[derive(frame_capture::CaptureScenario, Clone, Copy, Debug, Eq, PartialEq)]
+    enum Scenario {
+        Pending,
+    }
+
+    let route: Result<Route> = "err".parse().map_err(std::io::Error::other);
+    assert_eq!(route.unwrap(), Route::Err);
+    assert!(Route::from_id("missing").is_err());
+    assert_eq!(Scenario::from_id("pending"), Ok(Scenario::Pending));
+    assert!(Scenario::from_id("missing").is_err());
+}
+
+#[test]
+fn scenario_spec_uses_the_derived_catalog_even_with_an_inherent_specs_constant() {
+    #[derive(frame_capture::CaptureScenario, Clone, Copy, Debug, Eq, PartialEq)]
+    enum Scenario {
+        Pending,
+    }
+
+    impl Scenario {
+        const SPECS: [frame_capture::CaptureItemSpec; 1] =
+            [frame_capture::CaptureItemSpec::new("custom", "Custom")];
+    }
+
+    assert_eq!(Scenario::SPECS[0].id(), "custom");
+    assert_eq!(Scenario::Pending.spec().id(), "pending");
+}
