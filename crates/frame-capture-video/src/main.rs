@@ -13,6 +13,8 @@ use clap::Parser;
 use frame_capture::{CaptureEnv, CaptureFrame, PixelSize};
 use frame_capture_video::Mp4Encoder;
 
+mod output;
+
 #[derive(Debug, Parser)]
 #[command(
     version,
@@ -42,6 +44,7 @@ struct Args {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    output::validate_output(&args.output)?;
     let start = args.start_frame.get();
     let end = start
         .checked_add(args.frames.get() - 1)

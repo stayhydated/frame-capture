@@ -37,6 +37,7 @@ use tempfile::TempPath;
     path = "process.rs"
 )]
 mod backend;
+mod output;
 
 /// A streaming MP4 export. Call [`Self::finish`] to publish the completed movie.
 /// Dropping the encoder discards the partial export.
@@ -65,15 +66,7 @@ impl Mp4Encoder {
     /// directory, or failure to initialize the encoder.
     pub fn new(path: impl AsRef<Path>, size: PixelSize, fps: NonZeroU32) -> io::Result<Self> {
         let path = path.as_ref();
-        if !path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "video output must end in .mp4",
-            ));
-        }
+        output::validate_output(path)?;
         let bytes_per_frame = u64::from(size.width())
             .checked_mul(u64::from(size.height()) * 4)
             .and_then(|n| usize::try_from(n).ok())
