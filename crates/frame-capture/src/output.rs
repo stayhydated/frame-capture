@@ -458,10 +458,12 @@ fn validate_output_path(value: &Path) -> Result<(), CaptureOutputPathError> {
     let Some(file_name) = value.file_name() else {
         return Err(CaptureOutputPathError::PathComponent);
     };
-    let Some(file_name) = file_name.to_str() else {
+    if file_name.to_str().is_none() {
         return Err(CaptureOutputPathError::NotUnicode);
-    };
-    if !file_name.ends_with(".png") {
+    }
+    // file_name() strips trailing separators and "/.", but the renderer
+    // receives the original path. Parent directories need not be Unicode.
+    if !value.as_os_str().as_encoded_bytes().ends_with(b".png") {
         return Err(CaptureOutputPathError::MissingExtension);
     }
 
@@ -584,12 +586,27 @@ mod tests {
         assert!(serde_json::from_str::<CaptureOutputPath>(r#""capture.jpg""#).is_err());
     }
 
+    #[test]
+    fn png_paths_must_end_at_the_file_name() {
+        for path in ["captures/review.png/", "captures/review.png/."] {
+            assert_eq!(
+                CaptureOutputPath::new(path),
+                Err(CaptureOutputPathError::MissingExtension),
+                "{path}"
+            );
+            let json = serde_json::to_string(path).unwrap();
+            assert!(serde_json::from_str::<CaptureOutputPath>(&json).is_err());
+        }
+        assert!(CaptureOutputPath::new("captures/./review.png").is_ok());
+    }
+
     #[cfg(unix)]
     #[test]
     fn output_paths_reject_non_unicode_file_names() {
         use std::{ffi::OsString, os::unix::ffi::OsStringExt as _};
 
         let path = PathBuf::from(OsString::from_vec(vec![0xff]));
+        assert!(CaptureOutputPath::new(path.join("review.png")).is_ok());
         assert_eq!(
             CaptureOutputPath::new(path),
             Err(CaptureOutputPathError::NotUnicode)
