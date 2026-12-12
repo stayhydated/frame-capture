@@ -62,8 +62,8 @@ impl Mp4Encoder {
     ///
     /// # Errors
     ///
-    /// Returns an error for invalid output settings, an inaccessible output
-    /// directory, or failure to initialize the encoder.
+    /// Returns an error if the output path names a directory, the output settings
+    /// are invalid, the parent is inaccessible, or the encoder cannot start.
     pub fn new(path: impl AsRef<Path>, size: PixelSize, fps: NonZeroU32) -> io::Result<Self> {
         let path = path.as_ref();
         output::validate_output(path)?;

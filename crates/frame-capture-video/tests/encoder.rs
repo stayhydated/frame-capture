@@ -18,6 +18,16 @@ fn invalid_output_and_unrepresentable_frame_size_fail_before_encoding() {
 }
 
 #[test]
+fn existing_directory_is_rejected_before_encoding() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = directory.path().join("movie.mp4");
+    fs::create_dir(&output).unwrap();
+    let error =
+        Mp4Encoder::new(&output, PixelSize::new(2, 2), NonZeroU32::new(24).unwrap()).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+}
+
+#[test]
 #[ignore = "requires ffprobe and an available H.264 encoder"]
 fn export_preserves_odd_dimensions_rate_and_frame_count() -> Result<(), Box<dyn Error>> {
     let directory = tempfile::tempdir()?;

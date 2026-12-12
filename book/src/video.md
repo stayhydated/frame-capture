@@ -57,9 +57,10 @@ those dimensions, including odd widths and heights. Even dimensions use
 4:2:0 chroma sampling for broad player compatibility. Odd dimensions use
 4:4:4. The video discards alpha.
 
-The exporter creates the destination directory and installs the MP4 after
-the last frame encodes successfully. A failed host or encoder leaves an
-existing destination intact.
+Pass a file path ending in `.mp4` to `--output`. The exporter rejects an
+existing directory at that path before launching the host. It creates missing
+parent directories and installs the MP4 after the last frame encodes successfully.
+A failed host or encoder leaves an existing destination intact.
 
 ## Record frames in one running application
 
