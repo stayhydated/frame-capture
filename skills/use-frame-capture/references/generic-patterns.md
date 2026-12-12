@@ -90,6 +90,12 @@ OS-native path values. Use `env_map_lossy()` for JSON-oriented tools that need
 strings. The builder produces environment data; the caller creates and launches
 the process.
 
+To test a launch request in isolation, call
+`launch.env().reader(&launch.vars()).read_session::<UiRoute>()?`.
+The reader ignores inherited variables. A child process still inherits omitted
+variables by default, so remove any unwanted capture variables from `command`
+before applying `command.envs(...)`.
+
 ## Expose route metadata
 
 Use `frame_capture_mcp::serve_capture_routes_stdio::<UiRoute>()` for an enum

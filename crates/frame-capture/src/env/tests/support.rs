@@ -69,3 +69,19 @@ impl CaptureScenario for Scenario {
 pub(super) fn env(prefix: &str) -> CaptureEnv {
     CaptureEnv::try_with_prefix(prefix).unwrap()
 }
+
+pub(super) fn var(name: &str, value: impl Into<OsString>) -> CaptureLaunchEnvVar {
+    CaptureLaunchEnvVar::new(name, value)
+}
+
+#[cfg(unix)]
+pub(super) fn non_unicode() -> OsString {
+    use std::os::unix::ffi::OsStringExt as _;
+    OsString::from_vec(vec![0xff])
+}
+
+#[cfg(windows)]
+pub(super) fn non_unicode() -> OsString {
+    use std::os::windows::ffi::OsStringExt as _;
+    OsString::from_wide(&[0xd800])
+}

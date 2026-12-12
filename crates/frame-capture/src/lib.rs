@@ -20,9 +20,9 @@ pub use frame_capture_macros::{CaptureRoute, CaptureScenario};
 
 pub use self::{
     env::{
-        CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureFrame, CaptureFrameGate,
-        CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar,
-        CaptureRouteSource, ParseCaptureFrameError,
+        CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvReader, CaptureFrame,
+        CaptureFrameGate, CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError,
+        CaptureLaunchEnvVar, CaptureRouteSource, ParseCaptureFrameError,
     },
     ids::{
         CaptureEnvVar, CaptureRouteId, CaptureRouteIdRef, CaptureScenarioId, CaptureScenarioIdRef,
@@ -50,8 +50,8 @@ pub use self::{
 
 pub mod prelude {
     pub use crate::{
-        CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvVar, CaptureFrame,
-        CaptureFrameGate, CaptureInputSession, CaptureItemSpec, CaptureItemVariant,
+        CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvReader, CaptureEnvVar,
+        CaptureFrame, CaptureFrameGate, CaptureInputSession, CaptureItemSpec, CaptureItemVariant,
         CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar,
         CaptureOutputName, CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem,
         CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef,
@@ -384,27 +384,22 @@ mod tests {
             .unwrap()
             .build();
 
-        test_env::check(
-            &env,
-            "typed session",
-            &[
-                (env.route_var(), "settings"),
-                (env.path_var(), "capture.png"),
-                (env.width_var(), "320"),
-                (env.height_var(), "240"),
-                (env.scenario_var(), "led-on"),
-            ],
-            || {
-                let session = env
-                    .read_session_with_inputs::<TestRoute, TestScenario>()
-                    .unwrap();
-                assert_eq!(session.route(), TestRoute::Settings);
-                assert_eq!(session.scenario(), Some(TestScenario::LedOn));
-                let capture = session.capture().unwrap();
-                assert_eq!(capture.size(), PixelSize::new(320, 240));
-                assert_eq!(capture.frame(), DEFAULT_CAPTURE_FRAME);
-            },
-        );
+        let vars = [
+            CaptureLaunchEnvVar::new(env.route_var(), "settings"),
+            CaptureLaunchEnvVar::new(env.path_var(), "capture.png"),
+            CaptureLaunchEnvVar::new(env.width_var(), "320"),
+            CaptureLaunchEnvVar::new(env.height_var(), "240"),
+            CaptureLaunchEnvVar::new(env.scenario_var(), "led-on"),
+        ];
+        let session = env
+            .reader(&vars)
+            .read_session_with_inputs::<TestRoute, TestScenario>()
+            .unwrap();
+        assert_eq!(session.route(), TestRoute::Settings);
+        assert_eq!(session.scenario(), Some(TestScenario::LedOn));
+        let capture = session.capture().unwrap();
+        assert_eq!(capture.size(), PixelSize::new(320, 240));
+        assert_eq!(capture.frame(), DEFAULT_CAPTURE_FRAME);
     }
 
     #[test]
@@ -600,11 +595,9 @@ mod tests {
             .build();
         let default = CaptureRouteId::new("dashboard").unwrap();
 
-        test_env::check(&env, "missing route", test_env::NO_INPUTS, || {
-            let (route_id, source) = env.read_route_id_or(&default).unwrap();
-            assert_eq!(route_id, default);
-            assert_eq!(source, CaptureRouteSource::Default);
-        });
+        let (route_id, source) = env.reader(&[]).read_route_id_or(&default).unwrap();
+        assert_eq!(route_id, default);
+        assert_eq!(source, CaptureRouteSource::Default);
     }
 
     #[test]

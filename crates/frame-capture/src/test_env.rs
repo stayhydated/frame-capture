@@ -4,8 +4,6 @@ use std::{env, ffi::OsStr, process::Command, thread};
 
 use crate::CaptureEnv;
 
-pub(crate) const NO_INPUTS: &[(&str, &str)] = &[];
-
 pub(crate) fn check(
     env: &CaptureEnv,
     case: &str,

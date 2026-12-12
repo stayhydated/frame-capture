@@ -15,8 +15,8 @@ mod session;
 mod window;
 
 pub use frame_capture::{
-    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvVar, CaptureFrame,
-    CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
+    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvReader, CaptureEnvVar,
+    CaptureFrame, CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
     CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName,
     CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute,
     CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource,
@@ -59,8 +59,8 @@ pub mod __private {
 pub mod prelude {
     pub use crate::{
         BevyCaptureAppExt, BevyCaptureConfig, BevyCaptureEnvExt, BevyCaptureSession, CaptureConfig,
-        CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvVar, CaptureFrame,
-        CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
+        CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvReader, CaptureEnvVar,
+        CaptureFrame, CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
         CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName,
         CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo,
         CapturePlugin, CaptureReady, CaptureRoute, CaptureRouteCatalog, CaptureRouteId,

@@ -7,16 +7,16 @@
 
 pub use bevy_app::App;
 pub use frame_capture::{
-    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvVar, CaptureFrame, CaptureFrameGate,
-    CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv, CaptureLaunchEnvBuilder,
-    CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName, CaptureOutputPath,
-    CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog,
-    CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource, CaptureRouteVariant,
-    CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId,
-    CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError,
-    ParseCaptureRouteIdError, ParseCaptureStateIdError, ParseRouteError, ParseScenarioError,
-    PixelSize, RouteSpec, capture_output_path_for_name, capture_output_path_for_stem,
-    capture_route_catalog, capture_route_infos,
+    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvReader, CaptureEnvVar, CaptureFrame,
+    CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
+    CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName,
+    CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute,
+    CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource,
+    CaptureRouteVariant, CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession,
+    CaptureStateId, CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError,
+    ParseCaptureFrameError, ParseCaptureRouteIdError, ParseCaptureStateIdError, ParseRouteError,
+    ParseScenarioError, PixelSize, RouteSpec, capture_output_path_for_name,
+    capture_output_path_for_stem, capture_route_catalog, capture_route_infos,
 };
 #[cfg(feature = "macros")]
 pub use frame_capture_macros::routes_bevy_capture_route as capture_route;
@@ -32,17 +32,17 @@ pub mod __private {
 pub mod prelude {
     pub use crate::{
         App, BevyCaptureRegistryEnvExt, CaptureConfig, CaptureEnv, CaptureEnvBuilder,
-        CaptureEnvVar, CaptureFrame, CaptureFrameGate, CaptureItemSpec, CaptureItemVariant,
-        CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar,
-        CaptureOutputName, CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem,
-        CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef,
-        CaptureRouteInfo, CaptureRouteSource, CaptureRouteVariant, CaptureScenario,
-        CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId, CaptureStateIdRef,
-        NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError, ParseRouteError,
-        PixelSize, RegisteredCaptureSession, RegisteredRoute, RegisteredRouteKey, RouteSpec,
-        capture_output_path_for_name, capture_output_path_for_stem, capture_route_catalog,
-        capture_route_infos, registered_route, registered_route_for_key, registered_routes,
-        validate_registered_routes,
+        CaptureEnvReader, CaptureEnvVar, CaptureFrame, CaptureFrameGate, CaptureItemSpec,
+        CaptureItemVariant, CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError,
+        CaptureLaunchEnvVar, CaptureOutputName, CaptureOutputPath, CaptureOutputRoot,
+        CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog, CaptureRouteId,
+        CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource, CaptureRouteVariant,
+        CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId,
+        CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError,
+        ParseRouteError, PixelSize, RegisteredCaptureSession, RegisteredRoute, RegisteredRouteKey,
+        RouteSpec, capture_output_path_for_name, capture_output_path_for_stem,
+        capture_route_catalog, capture_route_infos, registered_route, registered_route_for_key,
+        registered_routes, validate_registered_routes,
     };
 
     #[cfg(feature = "macros")]

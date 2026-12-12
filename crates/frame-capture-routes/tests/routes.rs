@@ -117,6 +117,35 @@ fn facade_reexports_typed_route_derive() {
 
 #[cfg(feature = "macros")]
 #[test]
+fn reader_accepts_launch_vars_with_custom_names_without_a_child_process() {
+    use frame_capture_routes::prelude::{CaptureEnvReader, CaptureLaunchEnv};
+
+    let launch = CaptureLaunchEnv::builder()
+        .env(CaptureEnv::with_prefix("APP"))
+        .route_id(TypedRoute::Review.id())
+        .unwrap()
+        .scenario_id(TypedScenario::Loaded.id())
+        .unwrap()
+        .output_path("review.png")
+        .unwrap()
+        .frame(2)
+        .unwrap()
+        .build();
+    let vars = launch.vars();
+    let reader: CaptureEnvReader<'_> = launch.env().reader(&vars);
+    let session = reader
+        .read_session_with_scenario::<TypedRoute, TypedScenario>()
+        .unwrap();
+    assert_eq!(session.route(), TypedRoute::Review);
+    assert_eq!(session.scenario(), Some(TypedScenario::Loaded));
+    let capture = session.capture().unwrap();
+    assert_eq!(capture.path(), std::path::Path::new("review.png"));
+    assert_eq!(capture.frame().get(), 2);
+    assert_eq!(capture.size(), TypedRoute::Review.spec().default_size());
+}
+
+#[cfg(feature = "macros")]
+#[test]
 fn registers_route_specs() {
     let routes = registered_routes();
     assert!(
