@@ -1,17 +1,22 @@
-use std::cell::Cell;
+use std::{cell::Cell, ffi::OsStr, process::Command};
 
 use frame_capture_routes::{
-    CaptureEnv, CaptureRoute as _, CaptureRouteId, CaptureRouteRegistration,
-    CaptureRoutesEnvExt as _, CaptureScenario as _, PixelSize, RegisteredRoute,
-    RegisteredRouteError, RegisteredRouteKey, RouteSpec, read_registered_session_for,
-    registered_route, registered_route_for, registered_route_for_key, registered_routes,
-    registered_routes_for, validate_registered_routes_for,
+    CaptureEnv, CaptureRouteId, CaptureRouteRegistration, CaptureRoutesEnvExt as _, PixelSize,
+    RegisteredRoute, RegisteredRouteError, RegisteredRouteKey, RouteSpec,
+    read_registered_session_for, registered_route, registered_route_for, registered_routes_for,
+    validate_registered_routes_for,
+};
+
+#[cfg(feature = "macros")]
+use frame_capture_routes::{
+    CaptureRoute as _, CaptureScenario as _, registered_route_for_key, registered_routes,
 };
 
 std::thread_local! {
     static INSTALLS: Cell<usize> = const { Cell::new(0) };
 }
 
+#[cfg(feature = "macros")]
 #[derive(frame_capture_routes::CaptureRouteRoutes, Clone, Copy, Debug, Eq, PartialEq)]
 #[capture_route(default = Dashboard, size = "960x540")]
 enum TypedRoute {
@@ -21,21 +26,31 @@ enum TypedRoute {
     Review,
 }
 
+#[cfg(feature = "macros")]
 #[derive(frame_capture_routes::CaptureScenarioRoutes, Clone, Copy, Debug, Eq, PartialEq)]
 enum TypedScenario {
     Loaded,
 }
 
-#[frame_capture_routes::capture_route(
+#[cfg_attr(feature = "macros", frame_capture_routes::capture_route(
     id = "registry/root",
     key = RegistryRootRoute,
     title = "Registry Root",
     size = "640x480"
-)]
+))]
 fn install_root() {
     INSTALLS.with(|installs| installs.set(installs.get() + 1));
 }
 
+#[cfg(not(feature = "macros"))]
+inventory::submit! {
+    RegisteredRoute::new(
+        RouteSpec::new("registry/root", "Registry Root", PixelSize::new(640, 480)),
+        install_root,
+    )
+}
+
+#[cfg(feature = "macros")]
 #[frame_capture_routes::capture_route(
     id = "registry/review",
     title = "Registry Review",
@@ -44,6 +59,7 @@ fn install_root() {
 )]
 fn install_review() {}
 
+#[cfg(feature = "macros")]
 #[frame_capture_routes::capture_route]
 fn registry_conventional() {}
 
@@ -79,13 +95,13 @@ impl RegisteredRouteKey for InvalidRouteKey {
     const ID: &'static str = "../invalid";
 }
 
+#[cfg(feature = "macros")]
 #[test]
 fn facade_reexports_typed_route_derive() {
-    let session = CaptureEnv::with_prefix("FRAME_CAPTURE_ROUTES_TYPED_TEST")
-        .read_session::<TypedRoute>()
-        .unwrap();
-
-    assert_eq!(*session.route(), TypedRoute::Dashboard);
+    check_env(&[], |env| {
+        let session = env.read_session::<TypedRoute>().unwrap();
+        assert_eq!(*session.route(), TypedRoute::Dashboard);
+    });
     assert_eq!(
         TypedRoute::ROUTES,
         &[TypedRoute::Dashboard, TypedRoute::Review]
@@ -99,6 +115,7 @@ fn facade_reexports_typed_route_derive() {
     assert_eq!(TypedScenario::Loaded.id(), "loaded");
 }
 
+#[cfg(feature = "macros")]
 #[test]
 fn registers_route_specs() {
     let routes = registered_routes();
@@ -133,15 +150,17 @@ fn registered_route_installs_page() {
 
 #[test]
 fn env_reads_registered_session() {
-    let session = CaptureEnv::with_prefix("FRAME_CAPTURE_REGISTRY_TEST")
-        .read_registered_session(&route_id("registry/root"))
-        .unwrap();
-
-    assert_eq!(session.spec().id(), "registry/root");
-    assert!(!session.is_capture());
-    session.install();
+    check_env(&[], |env| {
+        let root = route_id("registry/root");
+        let session = env.read_registered_session(&root).unwrap();
+        assert_eq!(session.spec().id(), "registry/root");
+        assert!(!session.is_capture());
+        session.install();
+        assert_eq!(env.read_registered_capture(&root).unwrap(), None);
+    });
 }
 
+#[cfg(feature = "macros")]
 #[test]
 fn typed_route_key_reads_registered_session() {
     let route = registered_route_for_key::<RegistryRootRoute>().unwrap();
@@ -150,11 +169,12 @@ fn typed_route_key_reads_registered_session() {
     let route = registered_route_for_key::<RegistryConventionalRoute>().unwrap();
     assert_eq!(route.spec().id(), "registry_conventional");
 
-    let session = CaptureEnv::with_prefix("FRAME_CAPTURE_REGISTRY_TEST")
-        .read_registered_session_for::<RegistryRootRoute>()
-        .unwrap();
-
-    assert_eq!(session.spec().id(), "registry/root");
+    check_env(&[], |env| {
+        let session = env
+            .read_registered_session_for::<RegistryRootRoute>()
+            .unwrap();
+        assert_eq!(session.spec().id(), "registry/root");
+    });
 }
 
 #[test]
@@ -174,49 +194,36 @@ fn manually_constructed_route_exposes_spec_and_installer() {
 
 #[test]
 fn registered_capture_session_exposes_capture_config() {
-    let env = CaptureEnv::with_prefix("FRAME_CAPTURE_REGISTRY_CAPTURE_TEST");
-    unsafe {
-        std::env::set_var(env.path_var(), "capture.png");
-        std::env::set_var(env.frame_var(), "3");
-        std::env::set_var(env.width_var(), "320");
-        std::env::set_var(env.height_var(), "200");
-    }
-
-    let session = env
-        .read_registered_session(&route_id("registry/root"))
-        .unwrap();
-    assert!(session.is_capture());
-    assert_eq!(session.spec().id(), "registry/root");
-    assert_eq!(session.route().spec().title(), "Registry Root");
-    assert_eq!(session.capture().unwrap().frame().get(), 3);
-    assert_eq!(session.capture().unwrap().size(), PixelSize::new(320, 200));
-    assert_eq!(
-        env.read_registered_capture(&route_id("registry/root"))
-            .unwrap()
-            .unwrap()
-            .size(),
-        PixelSize::new(320, 200)
-    );
-    assert!(
-        env.read_registered_capture_for::<RegistryRootRoute>()
-            .unwrap()
-            .is_some()
-    );
-    assert_eq!(session.into_capture().unwrap().frame().get(), 3);
-
-    for var in [
-        env.path_var(),
-        env.frame_var(),
-        env.width_var(),
-        env.height_var(),
-    ] {
-        unsafe { std::env::remove_var(var) };
-    }
-    assert_eq!(
-        env.read_registered_capture(&route_id("registry/root"))
-            .unwrap(),
-        None
-    );
+    let inputs = [
+        ("FRAME_CAPTURE_PATH", OsStr::new("capture.png")),
+        ("FRAME_CAPTURE_FRAME", OsStr::new("3")),
+        ("FRAME_CAPTURE_WIDTH", OsStr::new("320")),
+        ("FRAME_CAPTURE_HEIGHT", OsStr::new("200")),
+    ];
+    check_env(&inputs, |env| {
+        let session = env
+            .read_registered_session(&route_id("registry/root"))
+            .unwrap();
+        assert!(session.is_capture());
+        assert_eq!(session.spec().id(), "registry/root");
+        assert_eq!(session.route().spec().title(), "Registry Root");
+        assert_eq!(session.capture().unwrap().frame().get(), 3);
+        assert_eq!(session.capture().unwrap().size(), PixelSize::new(320, 200));
+        assert_eq!(
+            env.read_registered_capture(&route_id("registry/root"))
+                .unwrap()
+                .unwrap()
+                .size(),
+            PixelSize::new(320, 200)
+        );
+        #[cfg(feature = "macros")]
+        assert!(
+            env.read_registered_capture_for::<RegistryRootRoute>()
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(session.into_capture().unwrap().frame().get(), 3);
+    });
 }
 
 #[test]
@@ -241,42 +248,87 @@ fn generic_registry_helpers_report_missing_duplicate_and_invalid_routes() {
         Err(RegisteredRouteError::InvalidRouteId { .. })
     ));
 
-    let env = CaptureEnv::with_prefix("FRAME_CAPTURE_EMPTY_REGISTRY_TEST");
-    assert!(matches!(
-        read_registered_session_for::<EmptyRegistration>(&env, &missing),
-        Err(RegisteredRouteError::MissingRoute { .. })
-    ));
+    check_env(&[], |env| {
+        assert!(matches!(
+            read_registered_session_for::<EmptyRegistration>(env, &missing),
+            Err(RegisteredRouteError::MissingRoute { .. })
+        ));
+    });
 }
 
 #[test]
-fn registered_env_translates_selected_route_errors() {
-    let env = CaptureEnv::with_prefix("FRAME_CAPTURE_REGISTRY_ERROR_TEST");
-    unsafe { std::env::set_var(env.route_var(), "registry/missing") };
-    assert!(matches!(
-        env.read_registered_session(&route_id("registry/root")),
-        Err(RegisteredRouteError::InvalidRoute { .. })
-    ));
+fn registered_env_translates_missing_route() {
+    check_env(
+        &[("FRAME_CAPTURE_ROUTE", OsStr::new("registry/missing"))],
+        |env| {
+            assert!(matches!(
+                env.read_registered_session(&route_id("registry/root")),
+                Err(RegisteredRouteError::InvalidRoute { .. })
+            ));
+        },
+    );
+}
 
-    unsafe { std::env::set_var(env.route_var(), "../invalid") };
-    assert!(matches!(
-        env.read_registered_session(&route_id("registry/root")),
-        Err(RegisteredRouteError::InvalidRouteId { .. })
-    ));
-    unsafe { std::env::remove_var(env.route_var()) };
+#[test]
+fn registered_env_translates_invalid_id() {
+    check_env(
+        &[("FRAME_CAPTURE_ROUTE", OsStr::new("../invalid"))],
+        |env| {
+            assert!(matches!(
+                env.read_registered_session(&route_id("registry/root")),
+                Err(RegisteredRouteError::InvalidRouteId { .. })
+            ));
+        },
+    );
+}
 
-    #[cfg(unix)]
-    {
-        use std::{ffi::OsString, os::unix::ffi::OsStringExt as _};
+#[cfg(unix)]
+#[test]
+fn registered_env_translates_non_unicode_route() {
+    use std::os::unix::ffi::OsStrExt as _;
 
-        unsafe { std::env::set_var(env.route_var(), OsString::from_vec(vec![0xff])) };
-        assert!(matches!(
-            env.read_registered_session(&route_id("registry/root")),
-            Err(RegisteredRouteError::Env(_))
-        ));
-        unsafe { std::env::remove_var(env.route_var()) };
-    }
+    check_env(
+        &[("FRAME_CAPTURE_ROUTE", OsStr::from_bytes(&[0xff]))],
+        |env| {
+            assert!(matches!(
+                env.read_registered_session(&route_id("registry/root")),
+                Err(RegisteredRouteError::Env(_))
+            ));
+        },
+    );
 }
 
 fn route_id(value: &str) -> CaptureRouteId {
     CaptureRouteId::new(value).unwrap()
+}
+
+// Re-run just this test with known inputs, without mutating the parallel test process.
+fn check_env(inputs: &[(&str, &OsStr)], check: impl FnOnce(&CaptureEnv)) {
+    const CHILD: &str = "FRAME_CAPTURE_REGISTRY_TEST_CHILD";
+    let thread = std::thread::current();
+    let name = thread.name().expect("libtest names the test thread");
+    let env = CaptureEnv::frame_capture();
+    if std::env::var(CHILD).as_deref() == Ok(name) {
+        check(&env);
+        eprintln!("{name}");
+        return;
+    }
+
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env_remove(env.route_var())
+        .env_remove(env.path_var())
+        .env_remove(env.frame_var())
+        .env_remove(env.width_var())
+        .env_remove(env.height_var())
+        .env_remove(env.scenario_var())
+        .envs(inputs.iter().copied())
+        .env(CHILD, name)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stderr.lines().any(|line| line == name),
+        "{stderr}"
+    );
 }

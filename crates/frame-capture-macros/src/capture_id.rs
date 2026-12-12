@@ -91,7 +91,7 @@ impl CaptureIdData {
         let match_ids = self.variants.iter().map(|variant| {
             let ident = &variant.ident;
             let id = &variant.id;
-            quote! { #id => Ok(Self::#ident), }
+            quote! { #id => ::core::result::Result::Ok(Self::#ident), }
         });
         let match_specs = self.variants.iter().map(|variant| {
             let ident = &variant.ident;
@@ -101,7 +101,7 @@ impl CaptureIdData {
         let match_item_specs = self.variants.iter().enumerate().map(|(index, variant)| {
             let ident = &variant.ident;
             let index = syn::Index::from(index);
-            quote! { Self::#ident => Self::SPECS[#index] }
+            quote! { Self::#ident => <Self as #trait_path>::SPECS[#index] }
         });
 
         quote! {
@@ -123,10 +123,10 @@ impl CaptureIdData {
                     }
                 }
 
-                fn from_id(value: &str) -> Result<Self, #error_path> {
+                fn from_id(value: &str) -> ::core::result::Result<Self, #error_path> {
                     match value {
                         #(#match_ids)*
-                        _ => Err(#error_path::new(value, [#(#expected_ids),*])),
+                        _ => ::core::result::Result::Err(#error_path::new(value, [#(#expected_ids),*])),
                     }
                 }
             }

@@ -30,6 +30,14 @@ test:
     cargo test --workspace --all-features --all-targets --locked
     cargo test --workspace --all-features --doc --locked
 
+# Check changes to the override variable and creation of a missing file.
+test-config: (_test-config 'bevy') (_test-config 'gpui')
+    cargo test --locked -p frame-capture-macros --lib newly_created_override -- --ignored
+    cargo test --locked -p frame-capture --test capture_route
+
+_test-config example $FRAME_CAPTURE_TOML=(justfile_directory() / 'examples' / example / 'frame-capture.toml'):
+    cargo test --locked -p frame-capture --test capture_route
+
 cov:
     cargo llvm-cov clean --workspace
     cargo llvm-cov --workspace --all-features --all-targets --no-report --exclude xtask --exclude web
@@ -46,9 +54,9 @@ test-publish:
 test-docs:
     cargo doc --workspace --all-features --no-deps --locked --open
 
-[env('FFMPEG_FORCE_BUILD', '1')]
-[env('FRAME_CAPTURE_ROUTE', 'fframes/orbit')]
-example-fframes-video:
+example-fframes-video: (_fframes-video '1' 'fframes/orbit')
+
+_fframes-video $FFMPEG_FORCE_BUILD $FRAME_CAPTURE_ROUTE:
     cargo run --locked --features native-video --manifest-path examples/fframes/Cargo.toml -- render -o target/fframes/orbit.mp4
 
 example-fframes-captures: (_fframes-capture 'fframes/orbit') (_fframes-capture 'fframes/transit')

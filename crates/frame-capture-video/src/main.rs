@@ -3,15 +3,18 @@
 use std::{
     ffi::OsString,
     fs,
+    io::{BufReader, ErrorKind},
     num::NonZeroU32,
     path::{Path, PathBuf},
     process::Command,
 };
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use clap::Parser;
 use frame_capture::{CaptureEnv, CaptureFrame, PixelSize};
 use frame_capture_video::Mp4Encoder;
+
+mod output;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -42,6 +45,7 @@ struct Args {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    output::validate_output(&args.output)?;
     let start = args.start_frame.get();
     let end = start
         .checked_add(args.frames.get() - 1)
@@ -90,9 +94,20 @@ fn capture_frame(
         status.success(),
         "host failed on frame {frame} with {status}"
     );
-    let pixels = image::ImageReader::open(path)
-        .and_then(|r| r.with_guessed_format())
-        .with_context(|| format!("opening capture for frame {frame}"))?;
+    let file = match fs::File::open(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            bail!(
+                "host did not write a capture for frame {frame} to {}",
+                env.path_var()
+            );
+        },
+        result => result.with_context(|| format!("opening capture for frame {frame}"))?,
+    };
+    // The temporary name always ends in .png. Only the host's bytes can
+    // identify the actual format.
+    let pixels = image::ImageReader::new(BufReader::new(file))
+        .with_guessed_format()
+        .with_context(|| format!("reading capture for frame {frame}"))?;
     ensure!(
         pixels.format() == Some(image::ImageFormat::Png),
         "host did not produce a PNG for frame {frame}"

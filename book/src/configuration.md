@@ -16,7 +16,10 @@ height = 720
 
 The macro starts at `CARGO_MANIFEST_DIR` and uses the closest
 `frame-capture.toml` found while searching parent directories. Set
-`FRAME_CAPTURE_TOML` during compilation to select an explicit existing file.
+the compile-time variable `FRAME_CAPTURE_TOML` to an absolute file path
+to override this search. If the file is missing, the macro uses the closest
+default until you create the override. Cargo rechecks a missing path on
+every build, so unset the variable when you no longer need it.
 
 Capture sizes use this precedence:
 

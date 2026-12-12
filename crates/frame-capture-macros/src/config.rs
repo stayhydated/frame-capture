@@ -8,7 +8,21 @@ pub(super) fn load_shared_size(
         return Ok(size.clone());
     }
 
-    let path = find_toml_path().ok_or_else(|| {
+    let size = read_shared_size(
+        env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from),
+        env::var_os("FRAME_CAPTURE_TOML").map(PathBuf::from),
+        span,
+    )?;
+    *shared_size = Some(size.clone());
+    Ok(size)
+}
+
+pub(super) fn read_shared_size(
+    manifest_dir: Option<PathBuf>,
+    explicit: Option<PathBuf>,
+    span: &Ident,
+) -> Result<SharedSize> {
+    let path = find_toml_path(manifest_dir, explicit).ok_or_else(|| {
         Error::custom(format!(
             "`size` was omitted, but no `{}` file was found from CARGO_MANIFEST_DIR upward",
             frame_capture_toml::DEFAULT_FILE_NAME
@@ -19,47 +33,55 @@ pub(super) fn load_shared_size(
         .map_err(|error| Error::custom(format!("{}: {error}", path.display())).with_span(span))?;
     let config = frame_capture_toml::CaptureToml::parse(&source)
         .map_err(|error| Error::custom(format!("{}: {error}", path.display())).with_span(span))?;
-    let size = SharedSize {
+    Ok(SharedSize {
         width: config.default_size.width(),
         height: config.default_size.height(),
         path: path.display().to_string(),
-    };
-    *shared_size = Some(size.clone());
-
-    Ok(size)
+    })
 }
 
-pub(super) fn find_toml_path() -> Option<PathBuf> {
-    let explicit = env::var_os("FRAME_CAPTURE_TOML").map(PathBuf::from);
+fn find_toml_path(manifest_dir: Option<PathBuf>, explicit: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(path) = explicit.filter(|path| path.is_file()) {
         return Some(path.canonicalize().unwrap_or(path));
     }
 
-    let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")?;
-    let mut current = PathBuf::from(manifest_dir);
-    loop {
-        let candidate = current.join(frame_capture_toml::DEFAULT_FILE_NAME);
-        if candidate.is_file() {
-            return Some(candidate.canonicalize().unwrap_or(candidate));
-        }
-
-        if !current.pop() {
-            return None;
-        }
-    }
+    manifest_dir?
+        .ancestors()
+        .map(|dir| dir.join(frame_capture_toml::DEFAULT_FILE_NAME))
+        .find(|path| path.is_file())
+        .map(|path| path.canonicalize().unwrap_or(path))
 }
 
 pub(super) fn toml_dependency_tokens(
     paths: impl IntoIterator<Item = Option<String>>,
 ) -> TokenStream2 {
+    toml_dependencies(paths, env::var("FRAME_CAPTURE_TOML"))
+}
+
+pub(super) fn toml_dependencies(
+    paths: impl IntoIterator<Item = Option<String>>,
+    override_var: std::result::Result<String, env::VarError>,
+) -> TokenStream2 {
+    let paths = paths.into_iter().flatten().collect::<BTreeSet<_>>();
+    if paths.is_empty() {
+        return TokenStream2::new();
+    }
     let paths = paths
-        .into_iter()
-        .flatten()
-        .collect::<BTreeSet<_>>()
         .into_iter()
         .map(|path| LitStr::new(&path, proc_macro2::Span::call_site()));
 
+    // Cargo tracks the selected file through include_str!, but changing which
+    // file the macro selects also needs an environment dependency.
+    // option_env! rejects non-Unicode values, even a missing override path
+    // for which discovery successfully fell back to a parent file.
+    let track_override = match override_var {
+        Err(env::VarError::NotUnicode(_)) => TokenStream2::new(),
+        _ => quote! {
+            const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
+        },
+    };
     quote! {
+        #track_override
         #(const _: &str = include_str!(#paths);)*
     }
 }

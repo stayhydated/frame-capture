@@ -1,23 +1,25 @@
 use std::{error::Error, fs, process::ExitCode};
 
 use fframes::{CpuFrameRenderer, FrameRenderer as _, Previewer, RenderOptions, Video};
-use frame_capture_routes::{CaptureConfig, CaptureEnv};
+use frame_capture_routes::{CaptureConfig, CaptureEnv, CaptureRoute as _};
 
 mod video;
 use video::MotionStudy;
 
 fn main() -> Result<ExitCode, Box<dyn Error>> {
-    let session = CaptureEnv::frame_capture().read_session::<MotionStudy>()?;
-    let video = session.route();
+    let args = fframes::cli::parse::<fframes::cli::NoArgs>();
+    let env = CaptureEnv::frame_capture();
+    let video = env.read_route::<MotionStudy>()?;
     let options = RenderOptions::default();
 
-    if let Some(capture) = session.capture() {
-        save_frame(video, &options, capture)?;
+    if args.command.is_none()
+        && let Some(capture) = env.read_capture(video.spec().default_size())?
+    {
+        save_frame(&video, &options, &capture)?;
         println!("Screenshot saved to {}", capture.path().display());
         return Ok(ExitCode::SUCCESS);
     }
 
-    let args = fframes::cli::parse::<fframes::cli::NoArgs>();
     if matches!(args.command, None | Some(fframes::cli::Command::Render(_))) {
         let scratch = tempfile::tempdir()?;
         let segments = scratch.path().to_owned();
@@ -25,9 +27,9 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             tmp_files_directory: Some(&segments),
             ..options
         };
-        return Ok(fframes::cli::new(video, options).args(args).run());
+        return Ok(fframes::cli::new(&video, options).args(args).run());
     }
-    Ok(fframes::cli::new(video, options).args(args).run())
+    Ok(fframes::cli::new(&video, options).args(args).run())
 }
 
 fn save_frame<V: Video>(

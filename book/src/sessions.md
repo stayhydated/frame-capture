@@ -46,9 +46,12 @@ an error instead of panicking.
 
 ## Read scenarios
 
-Scenarios are typed application state IDs:
+Scenarios are typed application state IDs. A helper can return the typed
+session and its error using only the route facade.
 
 ```rust,ignore
+use frame_capture_routes::{CaptureEnv, CaptureEnvError, CaptureInputSession};
+
 #[derive(
     frame_capture_routes::CaptureScenarioRoutes,
     Clone,
@@ -57,15 +60,15 @@ Scenarios are typed application state IDs:
     Eq,
     PartialEq,
 )]
-#[capture_scenario]
 enum UiScenario {
     Empty,
     Loaded,
     Alert,
 }
 
-let session = CaptureEnv::frame_capture()
-    .read_session_with_scenario::<UiRoute, UiScenario>()?;
+fn read_session() -> Result<CaptureInputSession<UiRoute, UiScenario>, CaptureEnvError> {
+    CaptureEnv::frame_capture().read_session_with_scenario()
+}
 ```
 
 Apply the selected scenario before rendering in either live or capture mode.

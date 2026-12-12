@@ -87,9 +87,23 @@ fn derive_generates_display_and_from_str() {
 fn derive_defaults_metadata_from_conventions_and_toml() {
     assert_eq!(ConventionalPage::RootPage.id(), "root_page");
     assert_eq!(ConventionalPage::RootPage.spec().title(), "RootPage");
+    // Read the override at test time, independently of the macro expansion.
+    // Using option_env! here would itself cause Cargo to rebuild the test.
+    let expected = std::env::var_os("FRAME_CAPTURE_TOML")
+        // Cargo runs rustc at the workspace root and tests in the package.
+        .map(|path| std::path::Path::new("../..").join(path))
+        .filter(|path| path.is_file())
+        .map(|path| {
+            let source = std::fs::read_to_string(path).unwrap();
+            let size = frame_capture_toml::CaptureToml::parse(&source)
+                .unwrap()
+                .default_size;
+            PixelSize::new(size.width(), size.height())
+        })
+        .unwrap_or(PixelSize::new(1920, 1080));
     assert_eq!(
         ConventionalPage::ToolSettings.spec().default_size(),
-        PixelSize::new(1920, 1080)
+        expected
     );
 }
 
@@ -153,4 +167,67 @@ fn derives_typed_capture_scenario_metadata() {
 
     let error = OverlayPanel::from_id("missing").unwrap_err();
     assert_eq!(error.expected(), &["target", "scale", "state"]);
+}
+
+#[test]
+fn variant_size_replaces_enum_dimensions_and_partial_overrides_inherit() {
+    #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_route(default = Full, width = 1920, height = 1080)]
+    enum Page {
+        Full,
+        #[capture_route(size = "320x180")]
+        Thumbnail,
+        #[capture_route(width = 800)]
+        Narrow,
+        #[capture_route(size = "320x180", height = 200)]
+        Padded,
+    }
+
+    for (page, expected) in [
+        (Page::Full, (1920, 1080)),
+        (Page::Thumbnail, (320, 180)),
+        (Page::Narrow, (800, 1080)),
+        (Page::Padded, (320, 200)),
+    ] {
+        assert_eq!(page.spec().default_size().dimensions(), expected, "{page}");
+    }
+}
+
+#[test]
+fn derives_are_independent_of_application_result_aliases() {
+    use std::io::Result;
+
+    #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_route(size = "10x10")]
+    enum Route {
+        Ok,
+        Err,
+    }
+
+    #[derive(frame_capture::CaptureScenario, Clone, Copy, Debug, Eq, PartialEq)]
+    enum Scenario {
+        Pending,
+    }
+
+    let route: Result<Route> = "err".parse().map_err(std::io::Error::other);
+    assert_eq!(route.unwrap(), Route::Err);
+    assert!(Route::from_id("missing").is_err());
+    assert_eq!(Scenario::from_id("pending"), Ok(Scenario::Pending));
+    assert!(Scenario::from_id("missing").is_err());
+}
+
+#[test]
+fn scenario_spec_uses_the_derived_catalog_even_with_an_inherent_specs_constant() {
+    #[derive(frame_capture::CaptureScenario, Clone, Copy, Debug, Eq, PartialEq)]
+    enum Scenario {
+        Pending,
+    }
+
+    impl Scenario {
+        const SPECS: [frame_capture::CaptureItemSpec; 1] =
+            [frame_capture::CaptureItemSpec::new("custom", "Custom")];
+    }
+
+    assert_eq!(Scenario::SPECS[0].id(), "custom");
+    assert_eq!(Scenario::Pending.spec().id(), "pending");
 }

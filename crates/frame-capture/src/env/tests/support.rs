@@ -69,16 +69,3 @@ impl CaptureScenario for Scenario {
 pub(super) fn env(prefix: &str) -> CaptureEnv {
     CaptureEnv::try_with_prefix(prefix).unwrap()
 }
-
-pub(super) fn clear(env: &CaptureEnv) {
-    for var in [
-        env.route_var(),
-        env.path_var(),
-        env.frame_var(),
-        env.width_var(),
-        env.height_var(),
-        env.scenario_var(),
-    ] {
-        unsafe { std::env::remove_var(var) };
-    }
-}

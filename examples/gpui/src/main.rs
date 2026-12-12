@@ -66,7 +66,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         cx.activate(true);
 
         let options = window_options(title, size, cx);
-        cx.open_window(options, |window, cx| {
+        let window = cx.open_window(options, move |window, cx| {
             let view = cx.new(|_| ExampleApp {
                 capture,
                 active_route: route,
@@ -75,8 +75,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 size,
             });
             cx.new(|cx| Root::new(view, window, cx))
+        });
+        cx.spawn(async move |_| {
+            window.await.expect("failed to open GPUI example window");
         })
-        .expect("failed to open GPUI example window");
+        .detach();
     });
 
     Ok(())

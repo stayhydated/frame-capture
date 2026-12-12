@@ -95,6 +95,43 @@ fn invalid_route_catalog_fails_before_listing() {
 }
 
 #[test]
+fn conflicting_titles_are_rejected_for_both_list_and_lookup() {
+    #[derive(Clone, Copy, Eq, PartialEq)]
+    struct Page;
+
+    impl CaptureRoute for Page {
+        const DEFAULT: Self = Self;
+        const ROUTES: &'static [Self] = &[Self];
+        const VARIANTS: &'static [RouteSpec] =
+            &[RouteSpec::new("page", "Page", PixelSize::new(640, 480))];
+        const ROUTE_SPECS: &'static [CaptureRouteVariant<Self>] = &[CaptureRouteVariant {
+            route: Self,
+            spec: RouteSpec::new("page", "Other title", PixelSize::new(640, 480)),
+        }];
+
+        fn spec(self) -> RouteSpec {
+            Self::VARIANTS[0]
+        }
+
+        fn from_id(value: &str) -> Result<Self, ParseRouteError> {
+            (value == "page")
+                .then_some(Self)
+                .ok_or_else(|| ParseRouteError::new(value, ["page"]))
+        }
+    }
+
+    let id = CaptureRouteId::new("page").unwrap();
+    assert!(matches!(
+        capture_routes::<Page>(),
+        Err(CaptureMcpError::InvalidCatalog(_))
+    ));
+    assert!(matches!(
+        capture_route::<Page>(&id),
+        Err(CaptureMcpError::InvalidCatalog(_))
+    ));
+}
+
+#[test]
 fn registered_route_catalog_uses_inventory_specs() {
     let routes = registered_capture_routes().unwrap();
 

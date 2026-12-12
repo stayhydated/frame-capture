@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-use crate::{CaptureItemSpec, CaptureRoute, CaptureScenario, CaptureStateIdRef};
+use crate::{CaptureRoute, CaptureScenario, CaptureStateIdRef};
 
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 pub enum CaptureCatalogValidationError {
@@ -18,7 +18,7 @@ pub enum CaptureCatalogValidationError {
         value_id: String,
         spec_id: String,
     },
-    #[error("capture {kind} id `{id}` is missing metadata")]
+    #[error("capture {kind} id `{id}` is missing matching metadata")]
     MissingMetadata { kind: &'static str, id: String },
 }
 
@@ -28,7 +28,7 @@ pub enum CaptureCatalogValidationError {
 ///
 /// Returns [`CaptureCatalogValidationError`] when route ids are duplicated, the
 /// default route is absent, parser output disagrees with typed routes, or route
-/// metadata is incomplete.
+/// metadata is incomplete or differs between lists and lookup.
 pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogValidationError> {
     let default_id = R::DEFAULT.spec().id();
     if !R::ROUTES.contains(&R::DEFAULT) {
@@ -37,10 +37,11 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
         });
     }
 
-    let mut route_ids = BTreeSet::new();
+    let mut routes = BTreeMap::new();
     for &route in R::ROUTES {
-        let id = route.spec().id();
-        if !route_ids.insert(id) {
+        let spec = route.spec();
+        let id = spec.id();
+        if routes.insert(id, (route, spec)).is_some() {
             return Err(duplicate("route", id));
         }
 
@@ -62,22 +63,20 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
         }
     }
 
-    let spec_ids = validate_duplicate_specs(
+    let variants = index_metadata(
         "route",
+        &routes,
+        R::VARIANTS.iter().map(|spec| (spec.id(), spec)),
+    )?;
+    let typed = index_metadata(
+        "route",
+        &routes,
         R::ROUTE_SPECS
             .iter()
-            .copied()
-            .map(|variant| variant.spec.id()),
+            .map(|variant| (variant.spec.id(), variant)),
     )?;
-    for variant in R::ROUTE_SPECS {
-        let spec = variant.spec;
-        if !route_ids.contains(spec.id()) {
-            return Err(CaptureCatalogValidationError::UnknownId {
-                kind: "route",
-                id: spec.id().to_owned(),
-            });
-        }
-
+    for (id, (route, spec)) in routes {
+        let variant = typed[id];
         let value_id = variant.route.spec().id();
         let spec_id = variant.spec.id();
         if value_id != spec_id {
@@ -87,8 +86,10 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
                 spec_id: spec_id.to_owned(),
             });
         }
+        if route != variant.route || spec != variant.spec || spec != *variants[id] {
+            return Err(missing_metadata("route", spec_id));
+        }
     }
-    ensure_metadata_complete("route", &route_ids, &spec_ids)?;
 
     Ok(())
 }
@@ -98,60 +99,21 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
 /// # Errors
 ///
 /// Returns [`CaptureCatalogValidationError`] when scenario ids are duplicated,
-/// invalid, disagree with parser output, or have incomplete metadata.
+/// invalid, disagree with parser output, or have inconsistent metadata.
 pub fn validate_capture_scenarios<S: CaptureScenario>() -> Result<(), CaptureCatalogValidationError>
 {
-    validate_capture_items(
-        "scenario",
-        S::SCENARIOS.iter().copied().map(|scenario| {
-            let id = scenario.id();
-            let parsed = S::from_id(id).ok();
-            (scenario, id, parsed)
-        }),
-        S::VARIANTS.iter().copied(),
-        S::SPECS,
-        S::SCENARIO_SPECS
-            .iter()
-            .copied()
-            .map(|variant| (variant.value.id(), variant.spec)),
-        S::spec,
-    )
-}
-
-fn validate_capture_items<T: Copy + Eq>(
-    kind: &'static str,
-    typed_items: impl IntoIterator<Item = (T, &'static str, Option<T>)>,
-    variant_ids: impl IntoIterator<Item = &'static str>,
-    specs: &'static [CaptureItemSpec],
-    typed_specs: impl IntoIterator<Item = (&'static str, CaptureItemSpec)>,
-    item_spec: fn(T) -> CaptureItemSpec,
-) -> Result<(), CaptureCatalogValidationError> {
-    let mut item_ids = BTreeSet::new();
-    let mut items = Vec::new();
-    for (item, id, parsed) in typed_items {
+    let kind = "scenario";
+    let mut scenarios = BTreeMap::new();
+    for &scenario in S::SCENARIOS {
+        let id = scenario.id();
         CaptureStateIdRef::try_new(id).map_err(|_| CaptureCatalogValidationError::UnknownId {
             kind,
             id: id.to_owned(),
         })?;
-        if !item_ids.insert(id) {
+        if scenarios.insert(id, scenario).is_some() {
             return Err(duplicate(kind, id));
         }
-        match parsed {
-            Some(parsed) if parsed == item => {},
-            Some(_) | None => {
-                return Err(CaptureCatalogValidationError::UnknownId {
-                    kind,
-                    id: id.to_owned(),
-                });
-            },
-        }
-        items.push((item, id));
-    }
-
-    let variant_ids = variant_ids.into_iter().collect::<Vec<_>>();
-    validate_duplicate_state_ids(kind, variant_ids.iter().copied())?;
-    for id in variant_ids {
-        if !item_ids.contains(id) {
+        if S::from_id(id) != Ok(scenario) {
             return Err(CaptureCatalogValidationError::UnknownId {
                 kind,
                 id: id.to_owned(),
@@ -159,93 +121,81 @@ fn validate_capture_items<T: Copy + Eq>(
         }
     }
 
-    let spec_ids = validate_item_specs(kind, specs, &item_ids)?;
-    ensure_metadata_complete(kind, &item_ids, &spec_ids)?;
+    index_metadata(kind, &scenarios, S::VARIANTS.iter().map(|&id| (id, ())))?;
+    let specs = index_metadata(
+        kind,
+        &scenarios,
+        S::SPECS.iter().map(|spec| (spec.id(), spec)),
+    )?;
+    let typed = index_metadata(
+        kind,
+        &scenarios,
+        S::SCENARIO_SPECS
+            .iter()
+            .map(|variant| (variant.spec.id(), variant)),
+    )?;
 
-    let mut typed_spec_ids = BTreeSet::new();
-    for (value_id, spec) in typed_specs {
-        if value_id != spec.id() {
+    for (id, scenario) in scenarios {
+        let variant = typed[id];
+        if variant.value.id() != id {
             return Err(CaptureCatalogValidationError::MismatchedId {
                 kind,
-                value_id: value_id.to_owned(),
-                spec_id: spec.id().to_owned(),
+                value_id: variant.value.id().to_owned(),
+                spec_id: id.to_owned(),
             });
         }
-        if !item_ids.contains(spec.id()) {
-            return Err(CaptureCatalogValidationError::UnknownId {
-                kind,
-                id: spec.id().to_owned(),
-            });
+        // The default spec() searches by value and panics if the value is absent.
+        if scenario != variant.value {
+            return Err(missing_metadata(kind, id));
         }
-        if !typed_spec_ids.insert(spec.id()) {
-            return Err(duplicate(kind, spec.id()));
-        }
-    }
-    ensure_metadata_complete(kind, &item_ids, &typed_spec_ids)?;
-
-    for (item, id) in items {
-        let spec = item_spec(item);
-        if spec.id() != id {
+        let actual = scenario.spec();
+        if actual.id() != id {
             return Err(CaptureCatalogValidationError::MismatchedId {
                 kind,
                 value_id: id.to_owned(),
-                spec_id: spec.id().to_owned(),
+                spec_id: actual.id().to_owned(),
             });
+        }
+        if actual != *specs[id] || actual != variant.spec {
+            return Err(missing_metadata(kind, id));
         }
     }
 
     Ok(())
 }
 
-fn validate_item_specs(
+// Metadata may be listed in a different order from the typed values. Check
+// exact ID coverage before comparing the corresponding entries by key.
+fn index_metadata<T, M>(
     kind: &'static str,
-    specs: &'static [CaptureItemSpec],
-    item_ids: &BTreeSet<&'static str>,
-) -> Result<BTreeSet<&'static str>, CaptureCatalogValidationError> {
-    let mut seen = BTreeSet::new();
-    for spec in specs {
-        let id = spec.id();
-        if !seen.insert(id) {
+    items: &BTreeMap<&'static str, T>,
+    entries: impl IntoIterator<Item = (&'static str, M)>,
+) -> Result<BTreeMap<&'static str, M>, CaptureCatalogValidationError> {
+    let mut seen = BTreeMap::new();
+    for (id, entry) in entries {
+        if seen.insert(id, entry).is_some() {
             return Err(duplicate(kind, id));
         }
-        if !item_ids.contains(id) {
+        if !items.contains_key(id) {
             return Err(CaptureCatalogValidationError::UnknownId {
                 kind,
                 id: id.to_owned(),
             });
         }
     }
-    Ok(seen)
-}
-
-fn validate_duplicate_specs(
-    kind: &'static str,
-    ids: impl IntoIterator<Item = &'static str>,
-) -> Result<BTreeSet<&'static str>, CaptureCatalogValidationError> {
-    let mut seen = BTreeSet::new();
-    for id in ids {
-        if !seen.insert(id) {
-            return Err(duplicate(kind, id));
+    for id in items.keys() {
+        if !seen.contains_key(id) {
+            return Err(missing_metadata(kind, id));
         }
     }
     Ok(seen)
 }
 
-fn validate_duplicate_state_ids(
-    kind: &'static str,
-    ids: impl IntoIterator<Item = &'static str>,
-) -> Result<(), CaptureCatalogValidationError> {
-    let mut seen = BTreeSet::new();
-    for id in ids {
-        CaptureStateIdRef::try_new(id).map_err(|_| CaptureCatalogValidationError::UnknownId {
-            kind,
-            id: id.to_owned(),
-        })?;
-        if !seen.insert(id) {
-            return Err(duplicate(kind, id));
-        }
+fn missing_metadata(kind: &'static str, id: &str) -> CaptureCatalogValidationError {
+    CaptureCatalogValidationError::MissingMetadata {
+        kind,
+        id: id.to_owned(),
     }
-    Ok(())
 }
 
 fn duplicate(kind: &'static str, id: &str) -> CaptureCatalogValidationError {
@@ -253,21 +203,4 @@ fn duplicate(kind: &'static str, id: &str) -> CaptureCatalogValidationError {
         kind,
         id: id.to_owned(),
     }
-}
-
-fn ensure_metadata_complete(
-    kind: &'static str,
-    item_ids: &BTreeSet<&'static str>,
-    metadata_ids: &BTreeSet<&'static str>,
-) -> Result<(), CaptureCatalogValidationError> {
-    for id in item_ids {
-        if !metadata_ids.contains(id) {
-            return Err(CaptureCatalogValidationError::MissingMetadata {
-                kind,
-                id: (*id).to_owned(),
-            });
-        }
-    }
-
-    Ok(())
 }

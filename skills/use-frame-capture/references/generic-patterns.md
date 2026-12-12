@@ -35,7 +35,9 @@ match session.capture() {
 
 ## Apply a typed scenario
 
-Read a typed input session when the host supports scenario presets:
+Derive `frame_capture_routes::CaptureScenarioRoutes` for the scenario enum.
+The facade exports `CaptureInputSession` and `CaptureEnvError` for typed
+session helpers. Read the session once at startup.
 
 ```rust,ignore
 let session = CaptureEnv::frame_capture()

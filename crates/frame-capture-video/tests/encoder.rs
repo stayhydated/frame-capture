@@ -7,6 +7,7 @@ fn invalid_output_and_unrepresentable_frame_size_fail_before_encoding() {
     let fps = NonZeroU32::new(24).unwrap();
     for (path, size) in [
         ("still.png", PixelSize::new(1, 1)),
+        ("movie.mp4/.", PixelSize::new(1, 1)),
         ("movie.mp4", PixelSize::new(u32::MAX, u32::MAX)),
     ] {
         assert_eq!(
@@ -17,10 +18,20 @@ fn invalid_output_and_unrepresentable_frame_size_fail_before_encoding() {
 }
 
 #[test]
+fn existing_directory_is_rejected_before_encoding() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = directory.path().join("movie.mp4");
+    fs::create_dir(&output).unwrap();
+    let error =
+        Mp4Encoder::new(&output, PixelSize::new(2, 2), NonZeroU32::new(24).unwrap()).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+}
+
+#[test]
 #[ignore = "requires ffprobe and an available H.264 encoder"]
 fn export_preserves_odd_dimensions_rate_and_frame_count() -> Result<(), Box<dyn Error>> {
     let directory = tempfile::tempdir()?;
-    let path = directory.path().join("vidéos de test/movie.mp4");
+    let path = directory.path().join("vidéos de test/movie.MP4");
     let mut encoder = Mp4Encoder::new(&path, PixelSize::new(7, 5), NonZeroU32::new(24).unwrap())?;
     for red in [0, 64, 128] {
         encoder.write_rgba(&[red, 0, 0, 255].repeat(7 * 5))?;

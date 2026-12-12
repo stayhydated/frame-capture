@@ -1,65 +1,12 @@
 use super::{routes::RouteSize, *};
 use std::{
-    env, panic,
     path::{Path, PathBuf},
     process,
-    sync::{Mutex, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> &'static Mutex<()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(()))
-}
-
-fn with_capture_env<R, F>(manifest_dir: &Path, explicit_toml: Option<&Path>, f: F) -> R
-where
-    R: std::panic::UnwindSafe,
-    F: FnOnce() -> R + std::panic::UnwindSafe,
-{
-    let lock = env_lock()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let previous_manifest = env::var_os("CARGO_MANIFEST_DIR");
-    let previous_toml = env::var_os("FRAME_CAPTURE_TOML");
-
-    unsafe {
-        env::set_var("CARGO_MANIFEST_DIR", manifest_dir);
-    }
-    match explicit_toml {
-        Some(path) => unsafe {
-            env::set_var("FRAME_CAPTURE_TOML", path);
-        },
-        None => unsafe {
-            env::remove_var("FRAME_CAPTURE_TOML");
-        },
-    }
-
-    let result = panic::catch_unwind(f);
-
-    if let Some(value) = previous_manifest {
-        unsafe {
-            env::set_var("CARGO_MANIFEST_DIR", value);
-        }
-    } else {
-        unsafe {
-            env::remove_var("CARGO_MANIFEST_DIR");
-        }
-    }
-
-    if let Some(value) = previous_toml {
-        unsafe {
-            env::set_var("FRAME_CAPTURE_TOML", value);
-        }
-    } else {
-        unsafe {
-            env::remove_var("FRAME_CAPTURE_TOML");
-        }
-    }
-
-    drop(lock);
-    result.unwrap_or_else(|payload| panic::resume_unwind(payload))
+fn span() -> Ident {
+    Ident::new("Route", proc_macro2::Span::call_site())
 }
 
 fn write_default_size_toml(path: &Path, width: u32, height: u32) {
@@ -80,7 +27,7 @@ fn temp_root(test_name: &str) -> PathBuf {
 }
 
 #[test]
-fn macro_resolves_explicit_capture_toml_var() {
+fn explicit_toml_takes_precedence_over_parent() {
     let root = temp_root("explicit_capture_toml");
     let manifest_dir = root.join("manifest");
     let root_toml = root.join("frame-capture.toml");
@@ -90,12 +37,12 @@ fn macro_resolves_explicit_capture_toml_var() {
     write_default_size_toml(&root_toml, 1920, 1080);
     write_default_size_toml(&explicit_toml, 1600, 900);
 
-    with_capture_env(&manifest_dir, Some(&explicit_toml), || {
-        let resolved = find_toml_path().unwrap();
-
-        assert_eq!(resolved, explicit_toml.canonicalize().unwrap());
-        assert!(resolved.exists());
-    });
+    let size = read_shared_size(Some(manifest_dir), Some(explicit_toml.clone()), &span()).unwrap();
+    assert_eq!(
+        size.path,
+        explicit_toml.canonicalize().unwrap().to_string_lossy()
+    );
+    assert_eq!((size.width, size.height), (1600, 900));
 
     let _ = fs::remove_dir_all(root);
 }
@@ -112,20 +59,12 @@ fn macro_prefers_manifest_local_toml_over_root() {
     write_default_size_toml(&workspace_toml, 1920, 1080);
     write_default_size_toml(&local_toml, 1365, 769);
 
-    with_capture_env(&manifest_dir, None, || {
-        let resolved = find_toml_path().unwrap();
-        let mut shared = None;
-        let span = Ident::new("Route", proc_macro2::Span::call_site());
-        let shared_size = load_shared_size(&mut shared, &span).unwrap();
-
-        assert_eq!(resolved, local_toml.canonicalize().unwrap());
-        assert_eq!(
-            shared_size.path,
-            local_toml.canonicalize().unwrap().to_string_lossy()
-        );
-        assert_eq!(shared_size.width, 1365);
-        assert_eq!(shared_size.height, 769);
-    });
+    let size = read_shared_size(Some(manifest_dir), None, &span()).unwrap();
+    assert_eq!(
+        size.path,
+        local_toml.canonicalize().unwrap().to_string_lossy()
+    );
+    assert_eq!((size.width, size.height), (1365, 769));
 
     let _ = fs::remove_dir_all(root);
 }
@@ -140,12 +79,14 @@ fn macro_falls_back_to_root_toml_when_override_missing() {
     fs::create_dir_all(&manifest_dir).unwrap();
     write_default_size_toml(&workspace_toml, 1400, 780);
 
-    with_capture_env(&manifest_dir, None, || {
-        let resolved = find_toml_path().unwrap();
-
-        assert_eq!(resolved, workspace_toml.canonicalize().unwrap());
-        assert_eq!(resolved.to_string_lossy(), workspace_toml.to_string_lossy());
-    });
+    for explicit in [None, Some(root.join("missing.toml"))] {
+        let size = read_shared_size(Some(manifest_dir.clone()), explicit, &span()).unwrap();
+        assert_eq!(
+            size.path,
+            workspace_toml.canonicalize().unwrap().to_string_lossy()
+        );
+        assert_eq!((size.width, size.height), (1400, 780));
+    }
 
     let _ = fs::remove_dir_all(root);
 }
@@ -156,13 +97,69 @@ fn macro_reports_missing_toml_and_partial_dimensions() {
     let manifest_dir = root.join("manifest");
     fs::create_dir_all(&manifest_dir).unwrap();
 
-    with_capture_env(&manifest_dir, None, || {
-        let span = Ident::new("Route", proc_macro2::Span::call_site());
-        assert_eq!(find_toml_path(), None);
-        assert!(load_shared_size(&mut None, &span).is_err());
-        assert!(RouteSize::from_parts(None, Some(10), None, &span).is_err());
-        assert!(RouteSize::from_parts(Some(10), None, None, &span).is_err());
-    });
+    let span = span();
+    assert!(read_shared_size(Some(manifest_dir), None, &span).is_err());
+    assert!(RouteSize::from_parts(None, Some(10), None, &span).is_err());
+    assert!(RouteSize::from_parts(Some(10), None, None, &span).is_err());
 
     let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn only_shared_sizes_track_the_toml_override_and_selected_file() {
+    assert!(toml_dependencies([None], Ok("unused.toml".into())).is_empty());
+
+    let file = Some("custom.toml".to_owned());
+    let files = [None, file.clone(), file];
+    let expected = quote! {
+        const _: ::core::option::Option<&str> = ::core::option_env!("FRAME_CAPTURE_TOML");
+        const _: &str = include_str!("custom.toml");
+    };
+    for value in [Err(env::VarError::NotPresent), Ok("custom.toml".into())] {
+        assert_eq!(
+            toml_dependencies(files.clone(), value).to_string(),
+            expected.to_string()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_override_still_tracks_the_fallback_file() {
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let invalid = std::ffi::OsString::from_vec(vec![0xff]);
+    let dependencies = toml_dependencies(
+        [Some("fallback.toml".into())],
+        Err(env::VarError::NotUnicode(invalid)),
+    );
+    let expected = quote! { const _: &str = include_str!("fallback.toml"); };
+    assert_eq!(dependencies.to_string(), expected.to_string());
+}
+
+#[test]
+#[ignore = "runs two incremental Cargo builds via just test-config"]
+fn newly_created_override_replaces_the_fallback() {
+    let root = temp_root("new_override");
+    let path = root.join("override.toml");
+    let check_route = || {
+        let status = process::Command::new(env!("CARGO"))
+            .args([
+                "test",
+                "--locked",
+                "-p",
+                "frame-capture",
+                "--test",
+                "capture_route",
+            ])
+            .env("FRAME_CAPTURE_TOML", &path)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+
+    check_route();
+    write_default_size_toml(&path, 1234, 567);
+    check_route();
+    fs::remove_dir_all(root).unwrap();
 }

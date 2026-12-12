@@ -17,6 +17,9 @@ FRAME_CAPTURE_ROUTE=fframes/orbit \
 frame-capture-video --output orbit.mp4 --frames 120 --fps 30 -- ./my-video
 ```
 
+Pass an MP4 file path to `--output`. The command rejects an existing directory
+before launching the host, even if the directory name ends in `.mp4`.
+
 The command launches the host once per frame. It sets `FRAME_CAPTURE_PATH` to
 a temporary PNG and `FRAME_CAPTURE_FRAME` to the one-based frame number. The
 host inherits the route, scenario, and size settings. Use `--start-frame` to
