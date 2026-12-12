@@ -30,8 +30,9 @@ test:
     cargo test --workspace --all-features --all-targets --locked
     cargo test --workspace --all-features --doc --locked
 
-# Check that changing only FRAME_CAPTURE_TOML rebuilds the same route test.
+# Check changes to the override variable and creation of a missing file.
 test-config: (_test-config 'bevy') (_test-config 'gpui')
+    cargo test --locked -p frame-capture-macros --lib newly_created_override -- --ignored
     cargo test --locked -p frame-capture --test capture_route
 
 _test-config example $FRAME_CAPTURE_TOML=(justfile_directory() / 'examples' / example / 'frame-capture.toml'):

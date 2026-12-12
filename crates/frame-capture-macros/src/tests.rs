@@ -136,3 +136,30 @@ fn non_unicode_override_still_tracks_the_fallback_file() {
     let expected = quote! { const _: &str = include_str!("fallback.toml"); };
     assert_eq!(dependencies.to_string(), expected.to_string());
 }
+
+#[test]
+#[ignore = "runs two incremental Cargo builds via just test-config"]
+fn newly_created_override_replaces_the_fallback() {
+    let root = temp_root("new_override");
+    let path = root.join("override.toml");
+    let check_route = || {
+        let status = process::Command::new(env!("CARGO"))
+            .args([
+                "test",
+                "--locked",
+                "-p",
+                "frame-capture",
+                "--test",
+                "capture_route",
+            ])
+            .env("FRAME_CAPTURE_TOML", &path)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+
+    check_route();
+    write_default_size_toml(&path, 1234, 567);
+    check_route();
+    fs::remove_dir_all(root).unwrap();
+}
