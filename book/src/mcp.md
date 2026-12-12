@@ -37,7 +37,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
 The enum server exposes `list_capture_routes` and `get_capture_route`. Each
 route result includes `id`, `title`, and `default_size` with numeric `width` and
-`height` plus a size label.
+`height` plus a size label. If you implement `CaptureRoute` manually, keep
+each route's ID, title, and default size consistent across `VARIANTS`,
+`ROUTE_SPECS`, and `spec()`. Both tools reject conflicting metadata before
+returning a result.
 
 ## Serve registered routes
 

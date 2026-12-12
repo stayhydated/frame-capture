@@ -661,3 +661,49 @@ fn variant_ids_must_cover_the_typed_catalog_exactly_once() {
         })
     );
 }
+
+define_route_catalog!(
+    WrongListedSize,
+    routes = &[Self::A],
+    variants = &[RouteSpec::new("a", "A", PixelSize::new(10, 10))],
+    route_specs = &[CaptureRouteVariant {
+        route: Self::A,
+        spec: RouteSpec::new("a", "A", PixelSize::new(20, 10))
+    }],
+    parse = |_| Ok(Self::A)
+);
+
+define_scenario_catalog!(
+    WrongListedDescription,
+    ids = ("a", "b"),
+    scenarios = &[Self::A],
+    variants = &["a"],
+    specs = &[CaptureItemSpec::with_description("a", "A", "Listed")],
+    scenario_specs = &[CaptureItemVariant {
+        value: Self::A,
+        spec: CaptureItemSpec::new("a", "A")
+    }],
+    parse = |_| Ok(Self::A),
+    spec = |_| Self::SCENARIO_SPECS[0].spec
+);
+
+define_scenario_catalog!(
+    WrongAccessorTitle,
+    ids = ("a", "b"),
+    scenarios = &[Self::A],
+    variants = &["a"],
+    specs = &[CaptureItemSpec::new("a", "A")],
+    scenario_specs = &[CaptureItemVariant {
+        value: Self::A,
+        spec: Self::SPECS[0]
+    }],
+    parse = |_| Ok(Self::A),
+    spec = |_| CaptureItemSpec::new("a", "Other")
+);
+
+#[test]
+fn identical_ids_do_not_mask_conflicting_metadata() {
+    assert!(validate_capture_routes::<WrongListedSize>().is_err());
+    assert!(validate_capture_scenarios::<WrongListedDescription>().is_err());
+    assert!(validate_capture_scenarios::<WrongAccessorTitle>().is_err());
+}
