@@ -93,7 +93,15 @@ fn process_and_explicit_inputs_agree_on_all_omissions() {
                     .route_var(set.route_var().to_ascii_lowercase())
                     .unwrap()
                     .build();
-                assert_eq!(lower.read_route::<Route>(), set.read_route::<Route>());
+                // Windows ignores case during lookup, but errors name the configured variable.
+                for names in [&set, &lower] {
+                    let expected =
+                        Route::from_id(route).map_err(|source| CaptureEnvError::InvalidRoute {
+                            var: names.route_var().to_owned(),
+                            source,
+                        });
+                    assert_eq!(names.read_route::<Route>(), expected);
+                }
                 assert_eq!(lower.reader(&vars).read_route::<Route>(), Ok(Route::Root));
             }
 
