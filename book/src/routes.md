@@ -38,6 +38,12 @@ Use the derive exported by your facade:
 | `frame-capture-routes` | `CaptureRouteRoutes` | `CaptureScenarioRoutes` |
 | `frame-capture-bevy` | `CaptureRouteBevy` | `CaptureScenarioBevy` |
 
+If you rename the facade dependency in Cargo, tell each derive which crate
+to use for generated paths. For example, with the name `ui_capture`, derive
+`ui_capture::CaptureRouteRoutes` with `#[capture_route(crate = ui_capture, size = "1280x720")]`
+and `ui_capture::CaptureScenarioRoutes` with `#[capture_scenario(crate = ui_capture)]`.
+Put these attributes on the enums.
+
 Route IDs may contain relative path components such as `desktop/dashboard`,
 but cannot be absolute or contain `.` or `..` components. `id_prefix` prepends
 the prefix to generated and explicit variant IDs. Generated IDs use

@@ -27,6 +27,11 @@ The default feature set enables `macros`.
 | --- | --- | --- |
 | `macros` | Yes | Reexports `CaptureRouteRoutes`, `CaptureScenarioRoutes`, and `capture_route` for `fn()` installers. |
 
+The prelude includes the route and scenario traits and their enabled derives.
+A helper that calls `CaptureEnv::read_session_with_scenario` can return
+`Result<CaptureInputSession<Route, Scenario>, CaptureEnvError>` using only
+`frame_capture_routes::prelude::*`.
+
 ## Example
 
 With the default `macros` feature, define a route catalog and read the session

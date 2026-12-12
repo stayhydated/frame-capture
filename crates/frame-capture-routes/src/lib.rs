@@ -6,18 +6,17 @@
 //! backend. Framework facades with custom installer signatures, such as Bevy,
 //! can reuse the generic registry helpers.
 
-use frame_capture::CaptureEnvError;
 pub use frame_capture::{
-    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvVar, CaptureFrame, CaptureFrameGate,
-    CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv, CaptureLaunchEnvBuilder,
-    CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName, CaptureOutputPath,
-    CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog,
-    CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource, CaptureRouteVariant,
-    CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId,
-    CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError,
-    ParseCaptureRouteIdError, ParseCaptureStateIdError, ParseRouteError, ParseScenarioError,
-    PixelSize, RouteSpec, capture_output_path_for_name, capture_output_path_for_stem,
-    capture_route_catalog, capture_route_infos,
+    CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvVar, CaptureFrame,
+    CaptureFrameGate, CaptureInputSession, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
+    CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName,
+    CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo, CaptureRoute,
+    CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo, CaptureRouteSource,
+    CaptureRouteVariant, CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession,
+    CaptureStateId, CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError,
+    ParseCaptureFrameError, ParseCaptureRouteIdError, ParseCaptureStateIdError, ParseRouteError,
+    ParseScenarioError, PixelSize, RouteSpec, capture_output_path_for_name,
+    capture_output_path_for_stem, capture_route_catalog, capture_route_infos,
 };
 #[cfg(feature = "macros")]
 pub use frame_capture_macros::routes_capture_route as capture_route;
@@ -30,24 +29,54 @@ pub mod __private {
     pub use inventory;
 }
 
+/// Types and traits for host-rendered routes and scenarios.
+///
+/// With the default `macros` feature, the prelude also supplies the derives.
+///
+/// ```
+/// use frame_capture_routes::prelude::*;
+///
+/// fn read<R: CaptureRoute, S: CaptureScenario>()
+///     -> Result<CaptureInputSession<R, S>, CaptureEnvError>
+/// {
+///     CaptureEnv::frame_capture().read_session_with_scenario()
+/// }
+///
+/// # #[cfg(feature = "macros")]
+/// # {
+/// #[derive(CaptureRouteRoutes, Clone, Copy, Eq, PartialEq)]
+/// #[capture_route(size = "960x540")]
+/// enum Route { Dashboard }
+///
+/// #[derive(CaptureScenarioRoutes, Clone, Copy, Debug, Eq, PartialEq)]
+/// enum Scenario {
+///     #[capture_scenario(id = "ready")]
+///     Loaded,
+/// }
+///
+/// # let _read = read::<Route, Scenario>;
+/// let parsed: Result<_, ParseScenarioError> = Scenario::from_id("ready");
+/// assert_eq!(parsed.unwrap(), Scenario::Loaded);
+/// # }
+/// ```
 pub mod prelude {
     pub use crate::{
-        CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvVar, CaptureFrame,
-        CaptureFrameGate, CaptureItemSpec, CaptureItemVariant, CaptureLaunchEnv,
-        CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureOutputName,
-        CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem, CapturePixelSizeInfo,
-        CaptureRoute, CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef, CaptureRouteInfo,
-        CaptureRouteSource, CaptureRouteVariant, CaptureRoutesEnvExt, CaptureScenario,
-        CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId, CaptureStateIdRef,
-        NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError, ParseRouteError,
-        PixelSize, RegisteredCaptureSession, RegisteredRoute, RegisteredRouteKey, RouteSpec,
-        capture_output_path_for_name, capture_output_path_for_stem, capture_route_catalog,
-        capture_route_infos, registered_route, registered_route_for_key, registered_routes,
-        validate_registered_routes,
+        CaptureConfig, CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureEnvVar, CaptureFrame,
+        CaptureFrameGate, CaptureInputSession, CaptureItemSpec, CaptureItemVariant,
+        CaptureLaunchEnv, CaptureLaunchEnvBuilder, CaptureLaunchEnvError, CaptureLaunchEnvVar,
+        CaptureOutputName, CaptureOutputPath, CaptureOutputRoot, CaptureOutputStem,
+        CapturePixelSizeInfo, CaptureRoute, CaptureRouteCatalog, CaptureRouteId, CaptureRouteIdRef,
+        CaptureRouteInfo, CaptureRouteSource, CaptureRouteVariant, CaptureRoutesEnvExt,
+        CaptureScenario, CaptureScenarioId, CaptureScenarioIdRef, CaptureSession, CaptureStateId,
+        CaptureStateIdRef, NoCaptureScenario, ParseCaptureEnvVarError, ParseCaptureFrameError,
+        ParseRouteError, ParseScenarioError, PixelSize, RegisteredCaptureSession, RegisteredRoute,
+        RegisteredRouteKey, RouteSpec, capture_output_path_for_name, capture_output_path_for_stem,
+        capture_route_catalog, capture_route_infos, registered_route, registered_route_for_key,
+        registered_routes, validate_registered_routes,
     };
 
     #[cfg(feature = "macros")]
-    pub use crate::capture_route;
+    pub use crate::{CaptureRouteRoutes, CaptureScenarioRoutes, capture_route};
 }
 
 #[derive(Clone, Copy)]
