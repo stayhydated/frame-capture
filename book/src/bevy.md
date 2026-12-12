@@ -126,7 +126,7 @@ same entrypoint return type as the typed session example:
 
 ```toml
 [dependencies]
-frame-capture-bevy = { version = "0.2", features = ["registry"] }
+frame-capture-bevy = { version = "0.4", features = ["registry"] }
 ```
 
 ```rust,ignore

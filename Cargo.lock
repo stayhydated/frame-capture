@@ -4243,7 +4243,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bon",
  "derive_more",
@@ -4261,7 +4261,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-bevy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy",
  "frame-capture",
@@ -4273,7 +4273,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-example-bevy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy",
  "frame-capture-bevy",
@@ -4281,7 +4281,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-macros"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "darling 0.24.1",
  "frame-capture-toml",
@@ -4294,7 +4294,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-mcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "frame-capture",
  "frame-capture-routes",
@@ -4305,7 +4305,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-routes"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "frame-capture",
  "frame-capture-macros",
@@ -4315,7 +4315,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-routes-bevy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bevy_app",
  "frame-capture",
@@ -4326,7 +4326,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-toml"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -4335,7 +4335,7 @@ dependencies = [
 
 [[package]]
 name = "frame-capture-video"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5434,18 +5434,18 @@ checksum = "00af7901ba50898c9e545c24d5c580c96a982298134e8037d8978b6594782c07"
 
 [[package]]
 name = "koruma"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bb3c605d45a960b8c12cc4be22e3ca21b51be0149fdf0229201590a862529df"
+checksum = "7017fc26c0c1cad1af19c5aaa8aaf21a99a38b2e901c97cd381085763f2e3ccb"
 dependencies = [
  "koruma-core",
 ]
 
 [[package]]
 name = "koruma-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7ef575b9cc36503c96ef250079b2f1d06d99842d15e36f46014ba0c56a8f5d"
+checksum = "f25f3cef60fad03370ab994b75d6eff92c73e611ab8144581f11a789f3a615e3"
 
 [[package]]
 name = "kurbo"
@@ -9716,7 +9716,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dioxus",
  "stayhydated-dioxus",
@@ -10503,7 +10503,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",

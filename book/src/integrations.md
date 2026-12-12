@@ -19,7 +19,7 @@ offscreen captures from the same binary:
 ```toml
 [dependencies]
 bevy = "0.20"
-frame-capture-bevy = "0.2"
+frame-capture-bevy = "0.4"
 ```
 
 Enable its `registry` feature only when route installers are distributed as
@@ -34,7 +34,7 @@ loop, pixel readback, and PNG save operation:
 
 ```toml
 [dependencies]
-frame-capture-routes = "0.2"
+frame-capture-routes = "0.4"
 ```
 
 The facade selects and validates the route, scenario, size, frame, and output
@@ -47,7 +47,7 @@ layer:
 
 ```toml
 [dependencies]
-frame-capture = "0.2"
+frame-capture = "0.4"
 ```
 
 Use [route-only applications](route_only.md) for the host-owned capture
