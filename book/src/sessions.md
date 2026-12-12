@@ -44,6 +44,27 @@ Use `CaptureEnv::with_prefix("MY_APP")` for names such as
 `CaptureEnv::try_with_prefix` when the prefix comes from input and should return
 an error instead of panicking.
 
+## Read explicit inputs
+
+In a test or launch tool, pass a slice of `CaptureLaunchEnvVar` values to
+`CaptureEnv::reader`. The reader borrows the slice and uses only those values.
+This session stays live even if the process has `FRAME_CAPTURE_PATH` set.
+
+```rust,ignore
+use frame_capture_routes::{CaptureEnv, CaptureLaunchEnvVar};
+
+let env = CaptureEnv::frame_capture();
+let vars = [CaptureLaunchEnvVar::new(env.route_var(), "desktop/review")];
+let session = env.reader(&vars).read_session::<UiRoute>()?;
+assert_eq!(*session.route(), UiRoute::Review);
+assert!(!session.is_capture());
+```
+
+Explicit names match exactly, including case, on every platform. If a name
+appears more than once, the last value wins. Calling `read_session` directly
+on `CaptureEnv` uses the operating system's lookup rules, including
+case-insensitive names on Windows.
+
 ## Read scenarios
 
 Scenarios are typed application state IDs. A helper can return the typed

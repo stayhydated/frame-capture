@@ -32,12 +32,12 @@ The default feature set enables `macros`. `json-schema` is opt-in.
 
 ## Example
 
-A launch tool can validate capture inputs before passing them to its child
-process. This example constructs environment data; the application performs
-the rendering and PNG write.
+A launch tool can check a request before starting a child process.
+`CaptureEnv::reader` borrows the supplied variables and ignores the process
+environment, so omitted dimensions use the size passed to `read_capture`.
 
 ```rust
-use frame_capture::CaptureLaunchEnv;
+use frame_capture::{CaptureLaunchEnv, PixelSize};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let launch = CaptureLaunchEnv::builder()
@@ -46,9 +46,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .frame(2)?
         .build();
 
-    let vars = launch.env_map_lossy();
-    assert_eq!(vars["FRAME_CAPTURE_ROUTE"], "settings");
-    assert_eq!(vars["FRAME_CAPTURE_PATH"], "captures/settings.png");
+    let vars = launch.vars();
+    let reader = launch.env().reader(&vars);
+    let default_size = PixelSize::new(800, 600);
+    let capture = reader.read_capture(default_size)?.expect("path supplied");
+    assert_eq!(capture.size(), default_size);
+    assert_eq!(capture.frame().get(), 2);
     Ok(())
 }
 ```

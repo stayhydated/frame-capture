@@ -29,6 +29,7 @@ mod reads;
 mod types;
 
 pub use launch::CaptureLaunchEnvBuilder;
+pub use reads::CaptureEnvReader;
 pub use types::{
     CaptureEnv, CaptureEnvBuilder, CaptureEnvError, CaptureFrame, CaptureFrameGate,
     CaptureLaunchEnv, CaptureLaunchEnvError, CaptureLaunchEnvVar, CaptureRouteSource,

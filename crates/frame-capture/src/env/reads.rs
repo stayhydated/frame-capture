@@ -63,8 +63,45 @@ impl CaptureEnv {
         self.scenario_var.as_str()
     }
 
+    /// Read only the supplied variables, including when the slice is empty.
+    ///
+    /// The reader borrows the inputs. Missing names use the protocol defaults
+    /// without consulting the process. Names match exactly on every platform,
+    /// including Windows. The last occurrence of a name wins.
+    ///
+    /// Calling the `read_*` methods directly on [`CaptureEnv`] still uses the
+    /// operating system's lookup rules.
+    ///
+    /// ```
+    /// use frame_capture::{CaptureLaunchEnv, PixelSize};
+    ///
+    /// let launch = CaptureLaunchEnv::builder()
+    ///     .route_id("review")?
+    ///     .output_path("review.png")?
+    ///     .build();
+    /// let vars = launch.vars();
+    /// let reader = launch.env().reader(&vars);
+    /// let size = PixelSize::new(640, 480);
+    /// assert_eq!(reader.read_capture(size)?.unwrap().size(), size);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn reader<'a>(&'a self, vars: &'a [CaptureLaunchEnvVar]) -> CaptureEnvReader<'a> {
+        CaptureEnvReader {
+            env: self,
+            vars: Some(vars),
+        }
+    }
+
+    fn process(&self) -> CaptureEnvReader<'_> {
+        CaptureEnvReader {
+            env: self,
+            vars: None,
+        }
+    }
+
+    /// Returns whether the process has an output path set, even if its value is invalid.
     pub fn is_capture_requested(&self) -> bool {
-        env::var_os(self.path_var()).is_some()
+        self.process().is_capture_requested()
     }
 
     /// Reads the selected route from the route env var, or returns the default.
@@ -74,12 +111,176 @@ impl CaptureEnv {
     /// Returns [`CaptureEnvError`] when the env var is not Unicode or does not
     /// parse as one of `R`'s route ids.
     pub fn read_route<R: CaptureRoute>(&self) -> Result<R, CaptureEnvError> {
-        let Some(value) = read_env_string(&self.route_var)? else {
+        self.process().read_route()
+    }
+
+    /// Reads a route id from the route env var, or returns `default`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when the env var is not Unicode or is not a
+    /// valid relative route id.
+    pub fn read_route_id_or(
+        &self,
+        default: &CaptureRouteId,
+    ) -> Result<(CaptureRouteId, CaptureRouteSource), CaptureEnvError> {
+        self.process().read_route_id_or(default)
+    }
+
+    /// Reads the optional selected scenario from the scenario env var.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when the env var is not Unicode or does not
+    /// parse as one of `S`'s scenario ids.
+    pub fn read_scenario<S: CaptureScenario>(&self) -> Result<Option<S>, CaptureEnvError> {
+        self.process().read_scenario()
+    }
+
+    /// Reads the optional selected scenario id from the scenario env var.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when the env var is not Unicode or is not a
+    /// valid scenario id.
+    pub fn read_scenario_id(&self) -> Result<Option<CaptureScenarioId>, CaptureEnvError> {
+        self.process().read_scenario_id()
+    }
+
+    /// Reads capture output, frame, and size settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when capture env vars are not Unicode,
+    /// contain invalid integers, define only one size dimension, use zero
+    /// dimensions, or provide an invalid output path.
+    pub fn read_capture(
+        &self,
+        default_size: PixelSize,
+    ) -> Result<Option<CaptureConfig>, CaptureEnvError> {
+        self.process().read_capture(default_size)
+    }
+
+    /// Reads a typed route session from the capture environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when route or capture env vars are invalid.
+    pub fn read_session<R: CaptureRoute>(&self) -> Result<CaptureSession<R>, CaptureEnvError> {
+        self.process().read_session()
+    }
+
+    /// Reads a typed route and scenario input session from the capture environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when route, scenario, or capture env vars are
+    /// invalid.
+    pub fn read_session_with_scenario<R, S>(
+        &self,
+    ) -> Result<CaptureInputSession<R, S>, CaptureEnvError>
+    where
+        R: CaptureRoute,
+        S: CaptureScenario,
+    {
+        self.process().read_session_with_scenario()
+    }
+
+    /// Reads a typed route and scenario input session from the capture environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when route, scenario, or capture env vars are
+    /// invalid.
+    pub fn read_session_with_inputs<R, S>(
+        &self,
+    ) -> Result<CaptureInputSession<R, S>, CaptureEnvError>
+    where
+        R: CaptureRoute,
+        S: CaptureScenario,
+    {
+        self.process().read_session_with_inputs()
+    }
+
+    fn new_unchecked(
+        route_var: &'static str,
+        path_var: &'static str,
+        frame_var: &'static str,
+        width_var: &'static str,
+        height_var: &'static str,
+        scenario_var: &'static str,
+    ) -> Self {
+        Self {
+            route_var: CaptureEnvVar::new(route_var).expect("static env var must be valid"),
+            path_var: CaptureEnvVar::new(path_var).expect("static env var must be valid"),
+            frame_var: CaptureEnvVar::new(frame_var).expect("static env var must be valid"),
+            width_var: CaptureEnvVar::new(width_var).expect("static env var must be valid"),
+            height_var: CaptureEnvVar::new(height_var).expect("static env var must be valid"),
+            scenario_var: CaptureEnvVar::new(scenario_var).expect("static env var must be valid"),
+        }
+    }
+}
+
+impl Default for CaptureEnv {
+    fn default() -> Self {
+        Self::frame_capture()
+    }
+}
+
+/// Reads capture settings using the names configured on a [`CaptureEnv`].
+///
+/// Use [`CaptureEnv::reader`] for an isolated set of inputs such as the
+/// variables produced by [`CaptureLaunchEnv::vars`].
+#[derive(Clone, Copy)]
+pub struct CaptureEnvReader<'a> {
+    env: &'a CaptureEnv,
+    vars: Option<&'a [CaptureLaunchEnvVar]>,
+}
+
+impl CaptureEnvReader<'_> {
+    fn value(&self, name: &str) -> Option<Cow<'_, OsStr>> {
+        match self.vars {
+            None => env::var_os(name).map(Cow::Owned),
+            Some(vars) => vars
+                .iter()
+                .rev()
+                .find(|var| var.name() == name)
+                .map(|var| Cow::Borrowed(var.value())),
+        }
+    }
+
+    fn read_string(&self, name: &str) -> Result<Option<Cow<'_, str>>, CaptureEnvError> {
+        let Some(value) = self.value(name) else {
+            return Ok(None);
+        };
+        match value {
+            Cow::Owned(value) => value.into_string().ok().map(Cow::Owned),
+            Cow::Borrowed(value) => value.to_str().map(Cow::Borrowed),
+        }
+        .map(Some)
+        .ok_or_else(|| CaptureEnvError::NotUnicode {
+            var: name.to_owned(),
+        })
+    }
+
+    /// Returns whether an output path is present, even if its value is invalid.
+    pub fn is_capture_requested(&self) -> bool {
+        self.value(self.env.path_var()).is_some()
+    }
+
+    /// Reads the selected route from the route env var, or returns the default.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CaptureEnvError`] when the env var is not Unicode or does not
+    /// parse as one of `R`'s route ids.
+    pub fn read_route<R: CaptureRoute>(&self) -> Result<R, CaptureEnvError> {
+        let Some(value) = self.read_string(&self.env.route_var)? else {
             return Ok(R::DEFAULT);
         };
 
         R::from_id(&value).map_err(|source| CaptureEnvError::InvalidRoute {
-            var: self.route_var.to_string(),
+            var: self.env.route_var.to_string(),
             source,
         })
     }
@@ -94,14 +295,14 @@ impl CaptureEnv {
         &self,
         default: &CaptureRouteId,
     ) -> Result<(CaptureRouteId, CaptureRouteSource), CaptureEnvError> {
-        let Some(value) = read_env_string(&self.route_var)? else {
+        let Some(value) = self.read_string(&self.env.route_var)? else {
             return Ok((default.clone(), CaptureRouteSource::Default));
         };
 
         CaptureRouteId::new(value)
             .map(|id| (id, CaptureRouteSource::Env))
             .map_err(|source| CaptureEnvError::InvalidRouteId {
-                var: self.route_var.to_string(),
+                var: self.env.route_var.to_string(),
                 source,
             })
     }
@@ -113,14 +314,14 @@ impl CaptureEnv {
     /// Returns [`CaptureEnvError`] when the env var is not Unicode or does not
     /// parse as one of `S`'s scenario ids.
     pub fn read_scenario<S: CaptureScenario>(&self) -> Result<Option<S>, CaptureEnvError> {
-        let Some(value) = read_env_string(&self.scenario_var)? else {
+        let Some(value) = self.read_string(&self.env.scenario_var)? else {
             return Ok(None);
         };
 
         S::from_id(&value)
             .map(Some)
             .map_err(|source| CaptureEnvError::InvalidScenario {
-                var: self.scenario_var.to_string(),
+                var: self.env.scenario_var.to_string(),
                 source,
             })
     }
@@ -132,7 +333,7 @@ impl CaptureEnv {
     /// Returns [`CaptureEnvError`] when the env var is not Unicode or is not a
     /// valid scenario id.
     pub fn read_scenario_id(&self) -> Result<Option<CaptureScenarioId>, CaptureEnvError> {
-        self.read_optional_scenario_id(&self.scenario_var)
+        self.read_optional_scenario_id(&self.env.scenario_var)
     }
 
     /// Reads capture output, frame, and size settings.
@@ -146,17 +347,17 @@ impl CaptureEnv {
         &self,
         default_size: PixelSize,
     ) -> Result<Option<CaptureConfig>, CaptureEnvError> {
-        let Some(path) = env::var_os(self.path_var()) else {
+        let Some(path) = self.value(self.env.path_var()) else {
             return Ok(None);
         };
 
-        let frame = self.read_optional_frame(&self.frame_var, DEFAULT_CAPTURE_FRAME)?;
+        let frame = self.read_optional_frame(&self.env.frame_var, DEFAULT_CAPTURE_FRAME)?;
         let size = self.read_size(default_size)?;
 
-        CaptureConfig::try_new(PathBuf::from(path), frame, size)
+        CaptureConfig::try_new(PathBuf::from(path.into_owned()), frame, size)
             .map(Some)
             .map_err(|source| CaptureEnvError::InvalidOutputPath {
-                var: self.path_var.to_string(),
+                var: self.env.path_var.to_string(),
                 source,
             })
     }
@@ -212,17 +413,17 @@ impl CaptureEnv {
 
     fn read_size(&self, default_size: PixelSize) -> Result<PixelSize, CaptureEnvError> {
         match (
-            read_env_string(&self.width_var)?,
-            read_env_string(&self.height_var)?,
+            self.read_string(&self.env.width_var)?,
+            self.read_string(&self.env.height_var)?,
         ) {
             (Some(width), Some(height)) => Ok(PixelSize::new(
-                parse_dimension(&self.width_var, &width)?,
-                parse_dimension(&self.height_var, &height)?,
+                parse_dimension(&self.env.width_var, &width)?,
+                parse_dimension(&self.env.height_var, &height)?,
             )),
             (None, None) => Ok(default_size),
             _ => Err(CaptureEnvError::PartialSize {
-                width_var: self.width_var.to_string(),
-                height_var: self.height_var.to_string(),
+                width_var: self.env.width_var.to_string(),
+                height_var: self.env.height_var.to_string(),
             }),
         }
     }
@@ -232,7 +433,7 @@ impl CaptureEnv {
         var: &CaptureEnvVar,
         default: CaptureFrame,
     ) -> Result<CaptureFrame, CaptureEnvError> {
-        let Some(value) = read_env_string(var)? else {
+        let Some(value) = self.read_string(var)? else {
             return Ok(default);
         };
 
@@ -251,7 +452,7 @@ impl CaptureEnv {
         &self,
         var: &CaptureEnvVar,
     ) -> Result<Option<CaptureStateId>, CaptureEnvError> {
-        read_env_string(var)?
+        self.read_string(var)?
             .map(CaptureStateId::new)
             .transpose()
             .map_err(|source| CaptureEnvError::InvalidStateId {
@@ -266,40 +467,6 @@ impl CaptureEnv {
     ) -> Result<Option<CaptureScenarioId>, CaptureEnvError> {
         self.read_optional_state_id(var)
             .map(|id| id.map(CaptureScenarioId::from))
-    }
-
-    fn new_unchecked(
-        route_var: &'static str,
-        path_var: &'static str,
-        frame_var: &'static str,
-        width_var: &'static str,
-        height_var: &'static str,
-        scenario_var: &'static str,
-    ) -> Self {
-        Self {
-            route_var: CaptureEnvVar::new(route_var).expect("static env var must be valid"),
-            path_var: CaptureEnvVar::new(path_var).expect("static env var must be valid"),
-            frame_var: CaptureEnvVar::new(frame_var).expect("static env var must be valid"),
-            width_var: CaptureEnvVar::new(width_var).expect("static env var must be valid"),
-            height_var: CaptureEnvVar::new(height_var).expect("static env var must be valid"),
-            scenario_var: CaptureEnvVar::new(scenario_var).expect("static env var must be valid"),
-        }
-    }
-}
-
-impl Default for CaptureEnv {
-    fn default() -> Self {
-        Self::frame_capture()
-    }
-}
-
-fn read_env_string(var: &str) -> Result<Option<String>, CaptureEnvError> {
-    match env::var(var) {
-        Ok(value) => Ok(Some(value)),
-        Err(env::VarError::NotPresent) => Ok(None),
-        Err(env::VarError::NotUnicode(_)) => Err(CaptureEnvError::NotUnicode {
-            var: var.to_owned(),
-        }),
     }
 }
 
