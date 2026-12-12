@@ -24,8 +24,10 @@ Both `fframes/orbit` (the default) and `fframes/transit` run at 30 FPS for
 `target/stills` and saves a 960×540 PNG. Omitting the size overrides uses the
 route's 480×270 default.
 
-With `FRAME_CAPTURE_PATH` unset, the binary runs the fframes CLI on the
-selected video. This command prints its timeline.
+An explicit fframes subcommand uses the selected route and ignores inherited
+PNG path, frame, and size settings. With no subcommand, the binary captures
+a still when `FRAME_CAPTURE_PATH` is set and otherwise runs the default
+fframes command. This command prints the Transit timeline.
 
 ```sh
 FRAME_CAPTURE_ROUTE=fframes/transit \
@@ -39,9 +41,10 @@ On Windows, point `FFMPEG_DIR` at the shared FFmpeg SDK and put its DLLs on
 
 ## Connect your video
 
-1. Define the routes with `CaptureRouteRoutes`. Read a
-   `CaptureEnv::frame_capture().read_session::<Route>()?` at startup and use
-   `session.route()` to select the video for either mode.
+1. Define the routes with `CaptureRouteRoutes`. Parse the fframes CLI and use
+   `env.read_route::<Route>()?` on a `CaptureEnv::frame_capture()` to select
+   the video. Only when no subcommand was given, check for a still capture
+   with `env.read_capture(route.spec().default_size())?`.
 2. For a capture, create an fframes `Previewer` with the video's usual
    `RenderOptions`, including its media provider. Call `svg_tree` with
    `capture.frame().get() - 1` converted to `usize`. This resolves the scene

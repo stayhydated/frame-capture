@@ -15,7 +15,10 @@ fn transit() -> Command {
 fn first_capture_matches_the_first_fframes_frame() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
     let reference = dir.path().join("reference");
+    let inherited = dir.path().join("inherited.png");
     let cli = transit()
+        .env("FRAME_CAPTURE_PATH", &inherited)
+        .env("FRAME_CAPTURE_WIDTH", "invalid")
         .args(["frame", "0", "-o"])
         .arg(&reference)
         .output()?;
@@ -24,6 +27,7 @@ fn first_capture_matches_the_first_fframes_frame() -> Result<(), Box<dyn Error>>
         "{}",
         String::from_utf8_lossy(&cli.stderr)
     );
+    assert!(!inherited.exists());
 
     let path = dir.path().join("nested/transit.png");
     let capture = transit()
@@ -39,6 +43,27 @@ fn first_capture_matches_the_first_fframes_frame() -> Result<(), Box<dyn Error>>
         image::open(path)?.into_rgba8(),
         image::open(reference.join("0.png"))?.into_rgba8()
     );
+    Ok(())
+}
+
+#[cfg(feature = "native-video")]
+#[test]
+fn explicit_render_ignores_an_inherited_capture_path() -> Result<(), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let inherited = dir.path().join("inherited.png");
+    let clip = dir.path().join("clip.mp4");
+    let render = transit()
+        .env("FRAME_CAPTURE_PATH", &inherited)
+        .args(["render", "30..32", "-o"])
+        .arg(&clip)
+        .output()?;
+    assert!(
+        render.status.success(),
+        "{}",
+        String::from_utf8_lossy(&render.stderr)
+    );
+    assert!(!inherited.exists());
+    assert!(clip.metadata()?.len() > 0);
     Ok(())
 }
 
