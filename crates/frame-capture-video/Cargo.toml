@@ -28,11 +28,11 @@ tempfile.workspace = true
 fframes = { default-features = false, features = [
   "h264",
   "libav-agree-gpl",
-], optional = true, version = "=1.4.2-rc.12" }
+], optional = true, version = "=1.4.4" }
 
 [target.'cfg(windows)'.dependencies]
 # The shared FFmpeg SDK supplies the codecs on Windows.
-fframes = { default-features = false, optional = true, version = "=1.4.2-rc.12" }
+fframes = { default-features = false, optional = true, version = "=1.4.4" }
 
 [lints]
 workspace = true

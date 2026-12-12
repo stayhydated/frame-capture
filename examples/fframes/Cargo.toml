@@ -11,17 +11,14 @@ rust-version = "1.100"
 native-video = [ "dep:fframes-media" ]
 
 [dependencies]
-fframes = { features = [ "cli" ], version = "=1.4.2-rc.12" }
+fframes = { features = [ "cli" ], version = "=1.4.4" }
 frame-capture-routes = { path = "../../crates/frame-capture-routes" }
 tempfile = "3"
 
 # On Windows the shared FFmpeg distribution supplies libx264. Other native
 # builds enable the codec in FFrames' media dependency.
 [target.'cfg(not(windows))'.dependencies]
-fframes-media = { features = [
-  "h264",
-  "libav-agree-gpl",
-], optional = true, version = "=1.4.2-rc.12" }
+fframes-media = { features = [ "h264", "libav-agree-gpl" ], optional = true, version = "=1.4.4" }
 
 [dev-dependencies]
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
