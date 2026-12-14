@@ -10,15 +10,16 @@ rust-version = "1.100"
 [features]
 default = [ "capture" ]
 # The `capture` path uses GPUI's platform headless renderer when the pinned
-# gpui-pre release provides one (Metal on macOS, Wgpu on Linux; Windows
+# GPUI release provides one (Metal on macOS, Wgpu on Linux; Windows
 # returns none and stays on the real-window application path).
 capture = [ "dep:gpui_wgpu", "gpui-kit/test-support" ]
 
 [dependencies]
-gpui-kit = "=0.13.0"
+gpui-kit = "=1.0.0"
 gpui_wgpu = { features = [
   "font-kit",
-], optional = true, package = "gpui-pre-wgpu", version = "=0.3.16" }
+  "test-support",
+], optional = true, package = "gpui_renderer_wgpu", version = "=0.3.0" }
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 
 frame-capture-routes = { default-features = false, features = [
