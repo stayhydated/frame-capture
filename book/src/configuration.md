@@ -80,8 +80,9 @@ assert_eq!(
 );
 ```
 
-`CaptureOutputPath` validates the filename and `.png` extension; it does not
-create directories. Create `path.as_path().parent()` before asking the host
+`CaptureOutputPath` requires a filename with a `.png` extension. For example,
+`captures/.review.png` works, but `captures/.png` has no extension.
+Create `path.as_path().parent()` before asking the host
 renderer to save. Relative paths are resolved from the launched application's
 working directory.
 

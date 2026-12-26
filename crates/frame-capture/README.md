@@ -17,9 +17,9 @@ The runtime surface provides typed route and scenario IDs,
 `CaptureEnv`, capture sessions, pixel sizes, frame gates, launch environment
 data, and validated PNG output paths.
 
-`FRAME_CAPTURE_PATH` selects capture mode. A custom facade is responsible for
-rendering the selected route at the requested size and frame and saving the PNG
-to the requested path.
+Set `FRAME_CAPTURE_PATH` to a filename with a `.png` extension, such as
+`captures/settings.png`, to select capture mode. A custom facade renders the
+selected route at the requested size and frame and saves the PNG to that path.
 
 ## Features
 

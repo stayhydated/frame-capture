@@ -53,7 +53,8 @@ window and runtime from `session.capture()`, then call
   its capture runner. Custom groups supply the renderer and image assets.
 - Route, scenario, size, frame, output path, readiness, and warmup inputs must
   all affect the capture as documented.
-- The output directory must exist before Bevy saves the image.
+- Set `FRAME_CAPTURE_PATH` to a filename with a `.png` extension. The output
+  directory must exist before Bevy saves the image.
 - MCP route catalogs remain read-only; the Bevy application owns capture
   execution.
 
