@@ -28,7 +28,7 @@ pub enum CaptureCatalogValidationError {
 ///
 /// Returns [`CaptureCatalogValidationError`] when route ids are duplicated, the
 /// default route is absent, parser output disagrees with typed routes, or route
-/// metadata is incomplete or differs between lists and lookup.
+/// metadata is incomplete or differs between lists, `id()`, and lookup.
 pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogValidationError> {
     let default_id = R::DEFAULT.spec().id();
     if !R::ROUTES.contains(&R::DEFAULT) {
@@ -77,7 +77,8 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
     )?;
     for (id, (route, spec)) in routes {
         let variant = typed[id];
-        let value_id = variant.route.spec().id();
+        // Launchers and output paths use id(), which a manual catalog can override.
+        let value_id = variant.route.id();
         let spec_id = variant.spec.id();
         if value_id != spec_id {
             return Err(CaptureCatalogValidationError::MismatchedId {
@@ -99,7 +100,7 @@ pub fn validate_capture_routes<R: CaptureRoute>() -> Result<(), CaptureCatalogVa
 /// # Errors
 ///
 /// Returns [`CaptureCatalogValidationError`] when scenario ids are duplicated,
-/// invalid, disagree with parser output, or have inconsistent metadata.
+/// invalid, disagree with `id_ref()` or parser output, or have inconsistent metadata.
 pub fn validate_capture_scenarios<S: CaptureScenario>() -> Result<(), CaptureCatalogValidationError>
 {
     let kind = "scenario";
@@ -147,6 +148,14 @@ pub fn validate_capture_scenarios<S: CaptureScenario>() -> Result<(), CaptureCat
         // The default spec() searches by value and panics if the value is absent.
         if scenario != variant.value {
             return Err(missing_metadata(kind, id));
+        }
+        let value_id = scenario.id_ref().as_str();
+        if value_id != id {
+            return Err(CaptureCatalogValidationError::MismatchedId {
+                kind,
+                value_id: value_id.to_owned(),
+                spec_id: id.to_owned(),
+            });
         }
         let actual = scenario.spec();
         if actual.id() != id {

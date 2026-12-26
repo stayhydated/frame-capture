@@ -39,8 +39,9 @@ The enum server exposes `list_capture_routes` and `get_capture_route`. Each
 route result includes `id`, `title`, and `default_size` with numeric `width` and
 `height` plus a size label. If you implement `CaptureRoute` manually, keep
 each route's ID, title, and default size consistent across `VARIANTS`,
-`ROUTE_SPECS`, and `spec()`. Both tools reject conflicting metadata before
-returning a result.
+`ROUTE_SPECS`, and `spec()`. If you override `id()`, return the ID from
+`spec()` so that launchers and the catalog select the same route. Both tools
+reject conflicting metadata before returning a result.
 
 ## Serve registered routes
 
@@ -55,8 +56,8 @@ terminating is an application policy rather than tool-dispatch behavior.
 
 To verify either server, configure its binary as a stdio MCP server, list the
 available tools, and call the list tool. A successful response contains every
-route in the typed catalog. An unknown ID passed to a get tool returns the
-expected route choices.
+route in the catalog. If a get tool reports an unknown ID, use the matching
+list tool to find the available IDs.
 
 After discovery, the client can build checked environment data with
 `CaptureLaunchEnv`, launch the host application through its own process
