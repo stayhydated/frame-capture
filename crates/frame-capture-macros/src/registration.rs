@@ -9,7 +9,11 @@ pub(super) fn expand_registered_capture_route(
     let mut shared_size = None;
     let args = RouteArgs::from_list(&args)?;
     let key = args.key.clone().unwrap_or_else(|| {
-        let key = format!("{}Route", item.sig.ident.to_string().to_upper_camel_case());
+        let mut key = format!("{}Route", item.sig.ident.to_string().to_upper_camel_case());
+        // Case conversion strips the leading underscore from names like _2d_preview.
+        if !key.starts_with(char::is_alphabetic) {
+            key.insert(0, '_');
+        }
         format_ident!("{key}", span = item.sig.ident.span())
     });
     let route = args.into_spec(&item.sig.ident, &mut shared_size)?;

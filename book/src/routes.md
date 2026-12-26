@@ -77,9 +77,10 @@ let session = CaptureEnv::frame_capture()
 session.install();
 ```
 
-The macro derives the key name from the function:
-`install_dashboard` creates `InstallDashboardRoute`. The key supplies the
-default route; `FRAME_CAPTURE_ROUTE` can select another route in the registry.
+The macro derives the key name from the function. For example,
+`install_dashboard` creates `InstallDashboardRoute` and `_2d_preview` creates
+`_2dPreviewRoute`. The key supplies the default route. Set `FRAME_CAPTURE_ROUTE`
+to select another route in the registry.
 Use `key = MyRouteKey` to choose an explicit key. Call
 `validate_registered_routes()` during startup or tests so duplicate route IDs
 fail before a capture begins.
