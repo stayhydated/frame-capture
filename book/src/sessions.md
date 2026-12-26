@@ -37,7 +37,7 @@ validated PNG path, frame gate, and pixel size.
 
 Frame and size values only affect a capture when `FRAME_CAPTURE_PATH` is
 present. The width and height overrides must be supplied together and both must
-be greater than zero. The path must end in `.png`.
+be greater than zero. The filename must have a `.png` extension.
 
 Use `CaptureEnv::with_prefix("MY_APP")` for names such as
 `MY_APP_CAPTURE_ROUTE` and `MY_APP_CAPTURE_PATH`. Use

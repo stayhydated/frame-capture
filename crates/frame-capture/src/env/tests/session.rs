@@ -46,6 +46,13 @@ fn capture_env_reads_capture_defaults_overrides_and_errors() {
         read(&[var(env.path_var(), "capture.jpg")]),
         Err(CaptureEnvError::InvalidOutputPath { .. })
     );
+    assert_matches!(
+        read(&[var(env.path_var(), "captures/.png")]),
+        Err(CaptureEnvError::InvalidOutputPath {
+            source: CaptureOutputPathError::MissingExtension,
+            ..
+        })
+    );
 }
 
 #[test]

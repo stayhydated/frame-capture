@@ -23,11 +23,6 @@ pub struct CaptureToml {
 }
 
 #[derive(Debug, Default, Deserialize)]
-struct RawCaptureToml {
-    default_size: Option<RawCaptureSize>,
-}
-
-#[derive(Debug, Default, Deserialize)]
 struct RawCaptureSize {
     width: Option<u32>,
     height: Option<u32>,
@@ -101,21 +96,32 @@ impl CaptureToml {
     /// # Errors
     ///
     /// Returns [`CaptureTomlError`] when the source is invalid TOML, omits
-    /// `[default_size]`, omits a required dimension, or uses a zero dimension.
+    /// the `default_size` table, uses positional dimensions, omits a required
+    /// dimension, or uses a zero dimension.
     pub fn parse(source: &str) -> Result<Self, CaptureTomlError> {
-        let raw = toml::from_str(source)?;
-        let default_size = find_size(&raw)?;
+        let mut document = toml::de::DeTable::parse(source)?.into_inner();
+        let value = document
+            .remove("default_size")
+            .ok_or(CaptureTomlError::MissingDefaultSize)?;
+        // Serde's derived struct also accepts positional arrays such as [640, 480].
+        if !value.get_ref().is_table() {
+            return Err(CaptureTomlError::InvalidSizeFormat {
+                key: "default_size",
+            });
+        }
+        let size = RawCaptureSize::deserialize(toml::de::ValueDeserializer::from(value)).map_err(
+            |mut error| {
+                error.set_input(Some(source));
+                error
+            },
+        )?;
+        let default_size = validate_size(size)?;
 
         Ok(Self { default_size })
     }
 }
 
-fn find_size(value: &RawCaptureToml) -> Result<PixelSize, CaptureTomlError> {
-    let size = value
-        .default_size
-        .as_ref()
-        .ok_or(CaptureTomlError::MissingDefaultSize)?;
-
+fn validate_size(size: RawCaptureSize) -> Result<PixelSize, CaptureTomlError> {
     let width = size.width.ok_or(CaptureTomlError::InvalidWidth {
         key: "default_size.width",
     })?;
@@ -180,6 +186,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(config.default_size, PixelSize::new(1600, 900));
+    }
+
+    #[test]
+    fn default_size_requires_named_dimensions() {
+        assert_eq!(
+            CaptureToml::parse("default_size = { height = 480, width = 640 }")
+                .unwrap()
+                .default_size,
+            PixelSize::new(640, 480)
+        );
+        std::assert_matches!(
+            CaptureToml::parse("default_size = [640, 480]"),
+            Err(CaptureTomlError::InvalidSizeFormat {
+                key: "default_size"
+            })
+        );
+    }
+
+    #[test]
+    fn invalid_dimensions_keep_their_source_location() {
+        let input = "[default_size]\nwidth = 4294967296\nheight = 480";
+        let Err(CaptureTomlError::Toml(error)) = CaptureToml::parse(input) else {
+            panic!("expected an out-of-range width error");
+        };
+        assert_eq!(&input[error.span().unwrap()], "4294967296");
     }
 
     #[test]

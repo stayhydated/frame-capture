@@ -63,6 +63,10 @@ fn install_review() {}
 #[frame_capture_routes::capture_route]
 fn registry_conventional() {}
 
+#[cfg(feature = "macros")]
+#[frame_capture_routes::capture_route(size = "640x480")]
+fn _2d_preview() {}
+
 struct DuplicateRegistration(RouteSpec);
 
 impl CaptureRouteRegistration for DuplicateRegistration {
@@ -197,6 +201,9 @@ fn typed_route_key_reads_registered_session() {
 
     let route = registered_route_for_key::<RegistryConventionalRoute>().unwrap();
     assert_eq!(route.spec().id(), "registry_conventional");
+
+    let route = registered_route_for_key::<_2dPreviewRoute>().unwrap();
+    assert_eq!(route.spec().id(), "2d_preview");
 
     check_env(&[], |env| {
         let session = env

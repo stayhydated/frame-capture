@@ -68,7 +68,7 @@ pub enum CaptureOutputPathError {
     Empty,
     #[error("capture output stem must not include .png")]
     Extension,
-    #[error("capture output name must end with .png")]
+    #[error("capture output name must have a .png extension")]
     MissingExtension,
     #[error("capture output must be a file stem, not a path")]
     PathComponent,
@@ -82,7 +82,7 @@ impl CaptureOutputName {
     /// # Errors
     ///
     /// Returns [`CaptureOutputPathError`] when `value` is empty, path-like, or
-    /// does not end with `.png`.
+    /// lacks a `.png` extension.
     pub fn new(value: impl Into<String>) -> Result<Self, CaptureOutputPathError> {
         Self::try_from(value.into())
     }
@@ -160,7 +160,7 @@ impl CaptureOutputPath {
     /// # Errors
     ///
     /// Returns [`CaptureOutputPathError`] when the path is empty, has no file
-    /// name, has a non-Unicode file name, or does not end with `.png`.
+    /// name, has a non-Unicode file name, or lacks a `.png` extension.
     pub fn new(value: impl Into<PathBuf>) -> Result<Self, CaptureOutputPathError> {
         Self::try_from(value.into())
     }
@@ -429,11 +429,7 @@ fn validate_output_name(value: &str) -> Result<(), CaptureOutputPathError> {
     if !StateIdValueValidator.validate(&value) {
         return Err(CaptureOutputPathError::PathComponent);
     }
-    if !value.ends_with(".png") {
-        return Err(CaptureOutputPathError::MissingExtension);
-    }
-
-    Ok(())
+    validate_output_path(Path::new(value))
 }
 
 fn validate_output_stem(value: &str) -> Result<(), CaptureOutputPathError> {
@@ -461,9 +457,9 @@ fn validate_output_path(value: &Path) -> Result<(), CaptureOutputPathError> {
     if file_name.to_str().is_none() {
         return Err(CaptureOutputPathError::NotUnicode);
     }
-    // file_name() strips trailing separators and "/.", but the renderer
-    // receives the original path. Parent directories need not be Unicode.
-    if !value.as_os_str().as_encoded_bytes().ends_with(b".png") {
+    // Renderers infer the format from extension(), which treats ".png" as a
+    // dotfile. Also check the raw suffix since Path strips trailing "/" and "/.".
+    if value.extension().is_none() || !value.as_os_str().as_encoded_bytes().ends_with(b".png") {
         return Err(CaptureOutputPathError::MissingExtension);
     }
 
@@ -584,6 +580,21 @@ mod tests {
             Err(CaptureOutputPathError::MissingExtension)
         );
         assert!(serde_json::from_str::<CaptureOutputPath>(r#""capture.jpg""#).is_err());
+    }
+
+    #[test]
+    fn png_extension_requires_a_file_stem() {
+        assert_eq!(
+            CaptureOutputName::new(".png"),
+            Err(CaptureOutputPathError::MissingExtension)
+        );
+        assert_eq!(
+            CaptureOutputPath::new("captures/.png"),
+            Err(CaptureOutputPathError::MissingExtension)
+        );
+        assert!(serde_json::from_str::<CaptureOutputPath>(r#""captures/.png""#).is_err());
+        assert!(CaptureOutputName::new(".review.png").is_ok());
+        assert!(CaptureOutputPath::new("captures/.review.png").is_ok());
     }
 
     #[test]

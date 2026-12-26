@@ -59,6 +59,8 @@ The result contains the validated pixel dimensions. If parsing fails, check that
 in `u32`. Invalid TOML and values outside that integer range produce
 `CaptureTomlError::Toml`; missing or zero dimensions produce the corresponding
 dimension error. A missing `[default_size]` table produces `MissingDefaultSize`.
+Supplying a value such as `default_size = [640, 480]` produces
+`InvalidSizeFormat`. Use named `width` and `height` keys in a table.
 
 ## Build deterministic output paths
 
@@ -80,8 +82,9 @@ assert_eq!(
 );
 ```
 
-`CaptureOutputPath` validates the filename and `.png` extension; it does not
-create directories. Create `path.as_path().parent()` before asking the host
+`CaptureOutputPath` requires a filename with a `.png` extension. For example,
+`captures/.review.png` works, but `captures/.png` has no extension.
+Create `path.as_path().parent()` before asking the host
 renderer to save. Relative paths are resolved from the launched application's
 working directory.
 

@@ -70,6 +70,8 @@ impl Mp4Encoder {
         let bytes_per_frame = u64::from(size.width())
             .checked_mul(u64::from(size.height()) * 4)
             .and_then(|n| usize::try_from(n).ok())
+            // A single RGBA slice must fit within isize::MAX bytes.
+            .filter(|&n| n <= isize::MAX as usize)
             .ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidInput, "RGBA frame is too large")
             })?;

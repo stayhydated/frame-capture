@@ -8,6 +8,8 @@ fn invalid_output_and_unrepresentable_frame_size_fail_before_encoding() {
     for (path, size) in [
         ("still.png", PixelSize::new(1, 1)),
         ("movie.mp4/.", PixelSize::new(1, 1)),
+        // Exactly 2^63 bytes, representable as usize on 64-bit but too long for a slice.
+        ("movie.mp4", PixelSize::new(1 << 31, 1 << 30)),
         ("movie.mp4", PixelSize::new(u32::MAX, u32::MAX)),
     ] {
         assert_eq!(

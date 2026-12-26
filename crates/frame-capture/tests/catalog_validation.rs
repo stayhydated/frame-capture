@@ -11,6 +11,7 @@ macro_rules! define_route_catalog {
         variants = $variants:expr,
         route_specs = $route_specs:expr,
         parse = $parse:expr
+        $(, id = $id:literal)?
     ) => {
         #[allow(
             dead_code,
@@ -34,6 +35,10 @@ macro_rules! define_route_catalog {
                     Self::B => Self::VARIANTS[1],
                 }
             }
+
+            $(fn id(self) -> &'static str {
+                $id
+            })?
 
             fn from_id(value: &str) -> Result<Self, ParseRouteError> {
                 ($parse)(value)
@@ -184,6 +189,7 @@ macro_rules! define_scenario_catalog {
         scenario_specs = $scenario_specs:expr,
         parse = $parse:expr,
         spec = $spec:expr
+        $(, id_ref = $id_ref:literal)?
     ) => {
         #[allow(
             dead_code,
@@ -215,6 +221,10 @@ macro_rules! define_scenario_catalog {
             fn spec(self) -> CaptureItemSpec {
                 ($spec)(self)
             }
+
+            $(fn id_ref(self) -> frame_capture::CaptureScenarioIdRef {
+                frame_capture::CaptureScenarioIdRef::new($id_ref)
+            })?
         }
     };
 }
@@ -706,4 +716,54 @@ fn identical_ids_do_not_mask_conflicting_metadata() {
     assert!(validate_capture_routes::<WrongListedSize>().is_err());
     assert!(validate_capture_scenarios::<WrongListedDescription>().is_err());
     assert!(validate_capture_scenarios::<WrongAccessorTitle>().is_err());
+}
+
+define_route_catalog!(
+    WrongRouteId,
+    routes = &[Self::A],
+    variants = &[RouteSpec::new("a", "A", PixelSize::new(10, 10))],
+    route_specs = &[CaptureRouteVariant {
+        route: Self::A,
+        spec: Self::VARIANTS[0]
+    }],
+    parse = |value| match value {
+        "a" => Ok(Self::A),
+        _ => Err(ParseRouteError::new(value, ["a"])),
+    },
+    id = "other"
+);
+
+define_scenario_catalog!(
+    WrongScenarioIdRef,
+    ids = ("a", "b"),
+    scenarios = &[Self::A],
+    variants = &["a"],
+    specs = &[CaptureItemSpec::new("a", "A")],
+    scenario_specs = &[CaptureItemVariant {
+        value: Self::A,
+        spec: Self::SPECS[0]
+    }],
+    parse = |_| Ok(Self::A),
+    spec = |_| Self::SPECS[0],
+    id_ref = "other"
+);
+
+#[test]
+fn public_id_accessors_must_agree_with_the_catalog() {
+    for (kind, result) in [
+        ("route", validate_capture_routes::<WrongRouteId>()),
+        (
+            "scenario",
+            validate_capture_scenarios::<WrongScenarioIdRef>(),
+        ),
+    ] {
+        assert_eq!(
+            result,
+            Err(CaptureCatalogValidationError::MismatchedId {
+                kind,
+                value_id: "other".into(),
+                spec_id: "a".into(),
+            })
+        );
+    }
 }

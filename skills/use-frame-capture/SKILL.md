@@ -53,6 +53,7 @@ shared FFmpeg SDK selected by `FFMPEG_DIR` and needs its DLLs at runtime.
 ## Session and tool contracts
 
 - `FRAME_CAPTURE_PATH` alone switches the session into capture mode.
+  Supply a filename with a `.png` extension, such as `captures/review.png`.
 - Width and height overrides are an all-or-nothing pair of positive values.
 - Route IDs may be relative paths; scenario IDs are single state identifiers.
 - Plain `read_session` leaves scenarios unread. Use a typed input session or
