@@ -5,7 +5,7 @@ description = "GPUI enum route-only integration example for frame-capture."
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
-rust-version = "1.100"
+rust-version = "1.101"
 
 [features]
 default = [ "capture" ]

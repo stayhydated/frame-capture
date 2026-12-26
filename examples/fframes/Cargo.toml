@@ -5,7 +5,7 @@ description = "Capture individual frames from an fframes video by route."
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
-rust-version = "1.100"
+rust-version = "1.101"
 
 [features]
 native-video = [ "dep:fframes-media" ]

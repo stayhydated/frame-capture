@@ -1,7 +1,7 @@
 # frame-capture-video
 
 Export a numbered range of route captures as a silent H.264 MP4, or stream
-RGBA8 frames directly from a running Rust renderer. Requires Rust 1.100.
+RGBA8 frames directly from a running Rust renderer. Requires Rust 1.101 or newer.
 The default encoder runs an `ffmpeg` executable with
 `libx264` on `PATH`. On Windows, Linux and macOS, enable the `fframes` Cargo feature
 to encode in-process with FFrames' RGBA converter, H.264 encoder and MP4 muxer.
