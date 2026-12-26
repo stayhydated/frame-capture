@@ -1,3 +1,5 @@
+#![cfg(feature = "macros")]
+
 use frame_capture_bevy::{CaptureRoute as _, CaptureScenario as _};
 
 #[derive(frame_capture_bevy::CaptureRouteBevy, Clone, Copy, Debug, Eq, PartialEq)]
