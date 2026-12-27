@@ -1,7 +1,7 @@
 # Capture an fframes video frame
 
 Use `frame-capture-routes` to select an fframes video and render a still from
-its timeline. The example uses the fframes 1.4.4 CPU renderer and builds with
+its timeline. The example uses the fframes 1.5.0 CPU renderer and builds with
 its own lockfile. For the native FFmpeg dependencies, see the
 [fframes build requirements][requirements].
 
@@ -60,4 +60,4 @@ On Windows, point `FFMPEG_DIR` at the shared FFmpeg SDK and put its DLLs on
 The [example entry point][entry] implements both paths.
 
 [entry]: https://github.com/stayhydated/frame-capture/blob/master/examples/fframes/src/main.rs
-[requirements]: https://github.com/dmtrKovalenko/fframes/tree/8309eb9c90d8fd38e21999422994394cc471cb1b#requirements
+[requirements]: https://github.com/dmtrKovalenko/fframes/tree/7182563714adf1390bb7a23a34c714c3c6509b94#requirements

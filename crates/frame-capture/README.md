@@ -9,7 +9,7 @@ shared protocol layer. Bevy applications normally use
 [`frame-capture-bevy`][bevy]; applications with an existing screenshot pipeline
 normally use [`frame-capture-routes`][routes].
 
-Requires Rust 1.100 or newer.
+Requires Rust 1.101 or newer.
 
 ## Overview
 
@@ -17,9 +17,9 @@ The runtime surface provides typed route and scenario IDs,
 `CaptureEnv`, capture sessions, pixel sizes, frame gates, launch environment
 data, and validated PNG output paths.
 
-Set `FRAME_CAPTURE_PATH` to a filename with a `.png` extension, such as
-`captures/settings.png`, to select capture mode. A custom facade renders the
-selected route at the requested size and frame and saves the PNG to that path.
+Set `FRAME_CAPTURE_PATH` to a filename with a stem and a lowercase `.png`
+extension to select capture mode. A custom facade renders the selected route
+at the requested size and frame and saves the PNG to that path.
 
 ## Features
 

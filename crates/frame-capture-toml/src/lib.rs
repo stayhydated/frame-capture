@@ -129,18 +129,15 @@ fn validate_size(size: RawCaptureSize) -> Result<PixelSize, CaptureTomlError> {
         key: "default_size.height",
     })?;
 
-    if width == 0 {
-        return Err(CaptureTomlError::InvalidWidth {
+    match <[NonZeroU32; 2]>::try_from([width, height]) {
+        Ok([width, height]) => Ok(PixelSize { width, height }),
+        Err(_) if width == 0 => Err(CaptureTomlError::InvalidWidth {
             key: "default_size.width",
-        });
-    }
-    if height == 0 {
-        return Err(CaptureTomlError::InvalidHeight {
+        }),
+        Err(_) => Err(CaptureTomlError::InvalidHeight {
             key: "default_size.height",
-        });
+        }),
     }
-
-    Ok(PixelSize::new(width, height))
 }
 
 /// Parses a `WIDTHxHEIGHT` pixel-size literal.
@@ -150,7 +147,7 @@ fn validate_size(size: RawCaptureSize) -> Result<PixelSize, CaptureTomlError> {
 /// Returns [`ParseSizeError`] when the value omits the separator, contains a
 /// non-integer dimension, or uses a zero dimension.
 pub fn parse_size(value: &str) -> Result<PixelSize, ParseSizeError> {
-    let Some((width, height)) = value.split_once('x').or_else(|| value.split_once('X')) else {
+    let Some((width, height)) = value.split_once(['x', 'X']) else {
         return Err(ParseSizeError::MissingSeparator);
     };
 
@@ -161,14 +158,11 @@ pub fn parse_size(value: &str) -> Result<PixelSize, ParseSizeError> {
         .parse::<u32>()
         .map_err(|_| ParseSizeError::InvalidHeight)?;
 
-    if width == 0 {
-        return Err(ParseSizeError::ZeroWidth);
+    match <[NonZeroU32; 2]>::try_from([width, height]) {
+        Ok([width, height]) => Ok(PixelSize { width, height }),
+        Err(_) if width == 0 => Err(ParseSizeError::ZeroWidth),
+        Err(_) => Err(ParseSizeError::ZeroHeight),
     }
-    if height == 0 {
-        return Err(ParseSizeError::ZeroHeight);
-    }
-
-    Ok(PixelSize::new(width, height))
 }
 
 #[cfg(test)]
@@ -233,6 +227,18 @@ mod tests {
         assert_eq!(parse_size("1600xhigh"), Err(ParseSizeError::InvalidHeight));
         assert_eq!(parse_size("0x900"), Err(ParseSizeError::ZeroWidth));
         assert_eq!(parse_size("1600x0"), Err(ParseSizeError::ZeroHeight));
+        assert_eq!(parse_size("0x0"), Err(ParseSizeError::ZeroWidth));
+    }
+
+    #[test]
+    fn first_separator_ends_the_width_regardless_of_case() {
+        for value in ["640X480x2", "640x480X2"] {
+            assert_eq!(
+                parse_size(value),
+                Err(ParseSizeError::InvalidHeight),
+                "{value}"
+            );
+        }
     }
 
     #[test]

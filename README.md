@@ -9,7 +9,7 @@ deterministic PNG capture, with one catalog shared by interactive launches,
 capture runs, and tool-facing discovery. Export a route to H.264 MP4 with
 [`frame-capture-video`][video-readme].
 
-Requires Rust 1.100 or newer for all workspace packages. The Bevy integration
+Requires Rust 1.101 or newer for all workspace packages. The Bevy integration
 targets Bevy 0.20; host-rendered integrations choose their own rendering backend.
 
 Use [`frame-capture-bevy`][bevy-readme] for the supplied screenshot runtime or

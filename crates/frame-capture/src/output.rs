@@ -68,7 +68,7 @@ pub enum CaptureOutputPathError {
     Empty,
     #[error("capture output stem must not include .png")]
     Extension,
-    #[error("capture output name must have a .png extension")]
+    #[error("capture output name must have a file stem and a .png extension")]
     MissingExtension,
     #[error("capture output must be a file stem, not a path")]
     PathComponent,
@@ -82,7 +82,7 @@ impl CaptureOutputName {
     /// # Errors
     ///
     /// Returns [`CaptureOutputPathError`] when `value` is empty, path-like, or
-    /// lacks a `.png` extension.
+    /// lacks a file stem or a `.png` extension.
     pub fn new(value: impl Into<String>) -> Result<Self, CaptureOutputPathError> {
         Self::try_from(value.into())
     }
@@ -160,7 +160,7 @@ impl CaptureOutputPath {
     /// # Errors
     ///
     /// Returns [`CaptureOutputPathError`] when the path is empty, has no file
-    /// name, has a non-Unicode file name, or lacks a `.png` extension.
+    /// name, has a non-Unicode file name, or lacks a file stem or a `.png` extension.
     pub fn new(value: impl Into<PathBuf>) -> Result<Self, CaptureOutputPathError> {
         Self::try_from(value.into())
     }
@@ -583,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn png_extension_requires_a_file_stem() {
+    fn png_outputs_require_a_stem_before_the_extension() {
         assert_eq!(
             CaptureOutputName::new(".png"),
             Err(CaptureOutputPathError::MissingExtension)
