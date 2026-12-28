@@ -98,32 +98,19 @@ impl PixelSize {
 
     /// Scales `default_size` so its longest edge equals `long_edge`.
     ///
-    /// # Panics
-    ///
-    /// This function relies on `long_edge` being nonzero and clamps scaled
-    /// dimensions to at least one pixel, so it does not panic for valid inputs.
+    /// Rounds the shorter edge to the nearest pixel, with a minimum of one.
     pub fn from_long_edge(default_size: Self, long_edge: NonZeroU32) -> Self {
-        let long_edge = long_edge.get();
-        if default_size.width() >= default_size.height() {
-            Self {
-                width: NonZeroU32::new(long_edge).expect("long edge must be greater than zero"),
-                height: NonZeroU32::new(scaled_dimension(
-                    long_edge,
-                    default_size.height(),
-                    default_size.width(),
-                ))
-                .expect("scaled dimension must be greater than zero"),
-            }
+        let (width, height) = default_size.dimensions();
+        let longer = u64::from(width.max(height));
+        let shorter = u64::from(width.min(height));
+        // The rounded result cannot exceed the requested long edge.
+        let scaled = (u64::from(long_edge.get()) * shorter + longer / 2) / longer;
+        let short_edge = NonZeroU32::new(scaled as u32).unwrap_or(NonZeroU32::MIN);
+
+        if width >= height {
+            Self::from_nonzero(long_edge, short_edge)
         } else {
-            Self {
-                width: NonZeroU32::new(scaled_dimension(
-                    long_edge,
-                    default_size.width(),
-                    default_size.height(),
-                ))
-                .expect("scaled dimension must be greater than zero"),
-                height: NonZeroU32::new(long_edge).expect("long edge must be greater than zero"),
-            }
+            Self::from_nonzero(short_edge, long_edge)
         }
     }
 }
@@ -163,11 +150,6 @@ impl From<PixelSize> for CapturePixelSizeInfo {
             label: size.to_string(),
         }
     }
-}
-
-fn scaled_dimension(long_edge: u32, dimension: u32, base: u32) -> u32 {
-    ((u64::from(long_edge) * u64::from(dimension) + u64::from(base / 2)) / u64::from(base)).max(1)
-        as u32
 }
 
 #[cfg(test)]

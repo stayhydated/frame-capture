@@ -18,7 +18,7 @@ pub(super) fn expand_registered_capture_route(
     });
     let route = args.into_spec(&item.sig.ident, &mut shared_size)?;
     let install = &item.sig.ident;
-    let spec = route_spec_tokens_with_root(&route, facade.clone());
+    let spec = route_spec_tokens(&route, &facade);
     let dependencies = toml_dependency_tokens([route.toml_path]);
     let visibility = &item.vis;
     let id = &route.id;

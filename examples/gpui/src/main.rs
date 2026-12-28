@@ -26,39 +26,29 @@ struct ExampleApp {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let env = CaptureEnv::frame_capture();
-    let session = env.read_session::<GpuiExampleRoute>()?;
-    let scenario = env.read_scenario::<GpuiExampleScenario>()?;
-    let route = *session.route();
-    let capture = session.capture().cloned();
-    let size = session
-        .capture()
-        .map(|capture| capture.size())
-        .unwrap_or_else(|| route.spec().default_size());
+    let (route, capture, scenario) = CaptureEnv::frame_capture()
+        .read_session_with_scenario::<GpuiExampleRoute, GpuiExampleScenario>()?
+        .into_parts();
 
-    if let Some(capture) = session.capture().cloned() {
-        #[cfg(feature = "capture")]
-        {
-            save_native_capture(route, scenario, capture.clone())?;
-            println!(
-                "saved native GPUI capture for frame {} to {}",
-                capture.frame().get(),
-                capture.path().display()
-            );
-            return Ok(());
-        }
+    #[cfg(feature = "capture")]
+    if let Some(capture) = capture {
+        save_native_capture(route, scenario, &capture)?;
+        println!(
+            "saved native GPUI capture for frame {} to {}",
+            capture.frame().get(),
+            capture.path().display()
+        );
+        return Ok(());
+    }
 
-        #[cfg(not(feature = "capture"))]
-        {
-            let _ = (route, scenario, capture);
-            return Err(
-                "native GPUI capture requires the `capture` feature of this example".into(),
-            );
-        }
+    #[cfg(not(feature = "capture"))]
+    if capture.is_some() {
+        return Err("native GPUI capture requires the `capture` feature of this example".into());
     }
 
     let routes = route_summaries();
     let title = route.spec().title();
+    let size = route.spec().default_size();
 
     let app = gpui_kit::application();
     app.run(move |cx: &mut App| {
@@ -68,7 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let options = window_options(title, size, cx);
         let window = cx.open_window(options, move |window, cx| {
             let view = cx.new(|_| ExampleApp {
-                capture,
+                capture: None,
                 active_route: route,
                 scenario,
                 routes,
@@ -423,7 +413,7 @@ fn metric(title: &'static str, value: &'static str, color: Rgba) -> impl IntoEle
 fn save_native_capture(
     route: GpuiExampleRoute,
     scenario: Option<GpuiExampleScenario>,
-    capture: CaptureConfig,
+    capture: &CaptureConfig,
 ) -> Result<(), Box<dyn Error>> {
     use std::{fs, sync::Arc, time::Duration};
 
@@ -489,60 +479,33 @@ fn normalize_capture_screenshot(image: RgbaImage, size: PixelSize) -> RgbaImage 
 
 #[cfg(test)]
 mod tests {
-    use frame_capture_routes::CaptureEnv;
+    use frame_capture_routes::{CaptureEnv, CaptureLaunchEnvVar};
     #[cfg(feature = "capture")]
     use image::RgbaImage;
 
     #[test]
     fn capture_env_width_and_height_override_route_default() {
         let env = CaptureEnv::frame_capture();
-        let previous_route = std::env::var_os(env.route_var());
-        let previous_path = std::env::var_os(env.path_var());
-        let previous_width = std::env::var_os(env.width_var());
-        let previous_height = std::env::var_os(env.height_var());
-
-        unsafe {
-            std::env::set_var(env.route_var(), "gpui/dashboard");
-            std::env::set_var(env.path_var(), "captures/inline-env.png");
-            std::env::set_var(env.width_var(), "960");
-            std::env::set_var(env.height_var(), "540");
-        }
+        let vars = [
+            CaptureLaunchEnvVar::new(env.route_var(), "gpui/review"),
+            CaptureLaunchEnvVar::new(env.scenario_var(), "seeded"),
+            CaptureLaunchEnvVar::new(env.path_var(), "captures/inline-env.png"),
+            CaptureLaunchEnvVar::new(env.width_var(), "960"),
+            CaptureLaunchEnvVar::new(env.height_var(), "540"),
+        ];
 
         let session = env
-            .read_session::<super::GpuiExampleRoute>()
+            .reader(&vars)
+            .read_session_with_scenario::<super::GpuiExampleRoute, super::GpuiExampleScenario>()
             .expect("capture env should parse");
         let size = session
             .capture()
             .expect("capture env should request a capture")
             .size();
 
-        assert_eq!(size.width(), 960);
-        assert_eq!(size.height(), 540);
-
-        match previous_route {
-            Some(value) => unsafe { std::env::set_var(env.route_var(), value) },
-            None => unsafe {
-                std::env::remove_var(env.route_var());
-            },
-        }
-        match previous_path {
-            Some(value) => unsafe { std::env::set_var(env.path_var(), value) },
-            None => unsafe {
-                std::env::remove_var(env.path_var());
-            },
-        }
-        match previous_width {
-            Some(value) => unsafe { std::env::set_var(env.width_var(), value) },
-            None => unsafe {
-                std::env::remove_var(env.width_var());
-            },
-        }
-        match previous_height {
-            Some(value) => unsafe { std::env::set_var(env.height_var(), value) },
-            None => unsafe {
-                std::env::remove_var(env.height_var());
-            },
-        }
+        assert_eq!(session.route(), super::GpuiExampleRoute::Review);
+        assert_eq!(session.scenario(), Some(super::GpuiExampleScenario::Seeded));
+        assert_eq!(size.dimensions(), (960, 540));
     }
 
     #[cfg(feature = "capture")]

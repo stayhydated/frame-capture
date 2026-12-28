@@ -186,7 +186,7 @@ impl CaptureIdDeriveArgs {
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("crate") {
                     let path = meta.value()?.parse::<SynPath>()?;
-                    if root.replace(quote!(::#path)).is_some() {
+                    if root.replace(facade_path(path)).is_some() {
                         return Err(meta.error("duplicate `crate`"));
                     }
                     return Ok(());

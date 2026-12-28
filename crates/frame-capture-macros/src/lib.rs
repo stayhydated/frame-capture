@@ -5,6 +5,11 @@
 //! and attribute input, resolves route ids, titles, default sizes, generated
 //! route keys, and facade paths, then emits implementations against the
 //! appropriate runtime or facade crate.
+//!
+//! For a renamed dependency, set `#[capture_route(crate = ui_capture)]` or
+//! `#[capture_scenario(crate = ui_capture)]` on the enum. Both derives also
+//! accept an absolute path such as `::ui_capture` or a local reexport such
+//! as `crate::facade`.
 
 use darling::{
     Error, FromDeriveInput, FromMeta, FromVariant, Result,
