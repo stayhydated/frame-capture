@@ -2,7 +2,25 @@
 
 use std::str::FromStr as _;
 
-use frame_capture::{CaptureRoute, CaptureScenario as _, PixelSize};
+use frame_capture::{self as facade, CaptureRoute, CaptureScenario as _, PixelSize};
+
+#[test]
+fn derives_accept_explicit_absolute_and_local_facade_paths() {
+    #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_route(crate = ::frame_capture, size = "640x480")]
+    enum Route {
+        Dashboard,
+    }
+
+    #[derive(facade::CaptureScenario, Clone, Copy, Debug, Eq, PartialEq)]
+    #[capture_scenario(crate = crate::facade)]
+    enum Scenario {
+        Loaded,
+    }
+
+    assert_eq!(Route::from_id("dashboard"), Ok(Route::Dashboard));
+    assert_eq!(Scenario::from_id("loaded"), Ok(Scenario::Loaded));
+}
 
 #[derive(CaptureRoute, Clone, Copy, Debug, Eq, PartialEq)]
 #[capture_route(default = Root)]

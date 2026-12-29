@@ -11,10 +11,7 @@ impl RouteData {
     fn from_route_input(input: RouteInput, default_root: TokenStream2) -> Result<Self> {
         let name = input.ident;
         let generics = input.generics;
-        let root = input
-            .root
-            .map(|path| quote!(::#path))
-            .unwrap_or(default_root);
+        let root = input.root.map(facade_path).unwrap_or(default_root);
         let default = input.default;
         let route_variants = input.data.take_enum().ok_or_else(|| {
             Error::custom("CaptureRoute can only be derived for enums").with_span(&name)
@@ -110,15 +107,15 @@ impl RouteData {
         let route_specs = self
             .variants
             .iter()
-            .map(|variant| route_spec_tokens(variant, root.clone()));
+            .map(|variant| route_spec_tokens(variant, root));
         let route_variants = self.variants.iter().map(|variant| {
             let ident = &variant.ident;
-            let spec = route_spec_tokens(variant, root.clone());
+            let spec = route_spec_tokens(variant, root);
             quote! { #root::CaptureRouteVariant { route: Self::#ident, spec: #spec } }
         });
         let match_specs = self.variants.iter().map(|variant| {
             let ident = &variant.ident;
-            let spec = route_spec_tokens(variant, root.clone());
+            let spec = route_spec_tokens(variant, root);
             quote! { Self::#ident => #spec }
         });
 

@@ -259,28 +259,6 @@ mod tests {
     }
 
     #[test]
-    fn plain_bevy_session_rejects_unsupported_scenario_env() {
-        let env = CaptureEnv::builder()
-            .route_var("FRAME_CAPTURE_BEVY_PLAIN_SCENARIO_ROUTE_TEST")
-            .unwrap()
-            .path_var("FRAME_CAPTURE_BEVY_PLAIN_SCENARIO_PATH_TEST")
-            .unwrap()
-            .scenario_var("FRAME_CAPTURE_BEVY_PLAIN_SCENARIO_SCENARIO_TEST")
-            .unwrap()
-            .build();
-
-        unsafe {
-            std::env::set_var(env.scenario_var(), "loaded");
-        }
-        let error = env.read_bevy_session::<TestRouteState>().unwrap_err();
-        unsafe {
-            std::env::remove_var(env.scenario_var());
-        }
-
-        assert!(matches!(error, CaptureEnvError::InvalidScenario { .. }));
-    }
-
-    #[test]
     fn bevy_capture_session_uses_capture_size_for_window_resolution() {
         let session = BevyCaptureSession::new(
             TestRouteState::Detail,
@@ -564,26 +542,44 @@ mod tests {
     }
 
     #[test]
-    fn bevy_env_reads_selected_route_and_scenario() {
+    fn bevy_env_requires_a_typed_session_for_the_selected_scenario() {
+        // Exercise both process readers without changing the parallel test runner's env.
+        const CHILD: &str = "FRAME_CAPTURE_BEVY_SESSION_TEST_CHILD";
+        let thread = std::thread::current();
+        let name = thread.name().expect("libtest names the test thread");
+        let env = CaptureEnv::with_prefix("FRAME_CAPTURE_BEVY_INPUT_TEST");
+        if std::env::var(CHILD).as_deref() != Ok(name) {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", name, "--nocapture"])
+                .env(CHILD, name)
+                .env(env.route_var(), "detail")
+                .env(env.scenario_var(), "loaded")
+                .env_remove(env.path_var())
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                output.status.success() && stderr.lines().any(|line| line == name),
+                "{stderr}"
+            );
+            return;
+        }
+
         assert!(TestRouteState::from_id("missing").is_err());
         assert_eq!(TestScenario::Empty.id(), "empty");
         assert_eq!(TestScenario::Loaded.id(), "loaded");
         assert_eq!(TestScenario::from_id("empty"), Ok(TestScenario::Empty));
         assert!(TestScenario::from_id("missing").is_err());
 
-        let env = CaptureEnv::with_prefix("FRAME_CAPTURE_BEVY_INPUT_TEST");
-        unsafe {
-            std::env::set_var(env.route_var(), "detail");
-            std::env::set_var(env.scenario_var(), "loaded");
-        }
+        let error = env.read_bevy_session::<TestRouteState>().unwrap_err();
+        assert!(matches!(error, CaptureEnvError::InvalidScenario { .. }));
+
         let session = env
             .read_bevy_session_with_inputs::<TestRouteState, TestScenario>()
             .unwrap();
         assert_eq!(session.route(), TestRouteState::Detail);
         assert_eq!(session.scenario(), Some(TestScenario::Loaded));
-        unsafe {
-            std::env::remove_var(env.route_var());
-            std::env::remove_var(env.scenario_var());
-        }
+        assert!(!session.is_capture());
+        eprintln!("{name}");
     }
 }
